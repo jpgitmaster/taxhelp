@@ -8,6 +8,7 @@ import CMS_Layout from '@/components/layouts/CMS_Layout'
 import useSaveSales from '@/controllers/sales/useSaveSales'
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { Session, PageProps } from '@/controllers/layouts/types/cms_types'
+import PageHeader from '@/components/reusables/PageHeader'
 import WizardNav from '@/components/pages/bookkeeper/sales/wizard/WizardNav'
 import WizardSteps, { WizardStepDefinition } from '@/components/pages/bookkeeper/sales/wizard/WizardSteps'
 import TaxDetailsStep from '@/components/pages/bookkeeper/sales/wizard/TaxDetailsStep'
@@ -125,14 +126,21 @@ const AddSalesRecord_V: NextPageWithLayout = () => {
   }[saveStatus]
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className={wizardScss.wizard}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !isLastStep) e.preventDefault()
-      }}
-    >
-      {(loader || isHydrating) && <Loader scss={scss} position="absolute" />}
+    <div>
+      <PageHeader
+        eyebrow={['Books of Accounts', 'Sales']}
+        title='Add Sales Record'
+        description='Create a new manual sales entry across three quick steps.'
+      />
+
+      <form
+        onSubmit={handleSubmit}
+        className={wizardScss.wizard}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !isLastStep) e.preventDefault()
+        }}
+      >
+        {(loader || isHydrating) && <Loader scss={scss} position="absolute" />}
 
       {draftId && !lockConflict.locked && (
         <div className={wizardScss.statusRow}>
@@ -221,7 +229,8 @@ const AddSalesRecord_V: NextPageWithLayout = () => {
         onBack={goBack}
         onNext={goNext}
       />
-    </form>
+      </form>
+    </div>
   )
 }
 export const getServerSideProps: GetServerSideProps<PageProps> = async (context: GetServerSidePropsContext) => {

@@ -6,6 +6,7 @@ import { signOut, getSession } from 'next-auth/react'
 import CMS_Layout from '@/components/layouts/CMS_Layout'
 import SectionHeader from '@/components/reusables/SectionHeader'
 import ReadOnlyField from '@/components/reusables/ReadOnlyField'
+import formatTinDisplay from '@/components/reusables/formatTin'
 import useSalesManualAPI from '@/controllers/salesManual/api'
 import useQueryClients from '@/controllers/clients/api/queries'
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
@@ -73,7 +74,7 @@ const ViewSalesRecord_V: NextPageWithLayout = () => {
               <ReadOnlyField label="Classification" value={titleCase(client?.classification)} span={4} />
             </div>
             <div className={scss.fieldGrid}>
-              <ReadOnlyField label="TIN No." value={client?.tin} span={4} />
+              <ReadOnlyField label="TIN No." value={formatTinDisplay(client?.tin)} span={4} />
               <ReadOnlyField label="Branch Code" value={client?.branch_code} span={4} />
               <ReadOnlyField label="RDO Code" value={client?.rdo_code} span={4} />
             </div>

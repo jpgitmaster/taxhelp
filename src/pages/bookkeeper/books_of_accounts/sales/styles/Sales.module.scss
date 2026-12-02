@@ -36,7 +36,7 @@
     }
 }
 .summaryRow{
-  color: $lightBlue;
+  color: $btnBlue;
   @apply font-bold;
   td{
     @apply px-2.5!;
@@ -53,13 +53,13 @@
   @apply relative text-center mt-0 mb-10;
 
   h2 {
-    color: $blue;
+    color: $btnBlue;
     background-color: $lightGray;
     @apply absolute -top-6 left-1/2 -translate-x-1/2
       inline-block w-25 p-4 text-[11px] uppercase;
   }
   hr{
-    border-top: 1px solid $blue;
+    border-top: 1px solid $btnBlue;
     border-style: dashed;
   }
 }
@@ -108,19 +108,19 @@
           filter: invert(73%) sepia(24%) saturate(13%) hue-rotate(344deg) brightness(106%) contrast(95%);
         }
         &:hover, &.checked{
-          border-color: $lightBlue;
-          background-color: rgba($lightBlue, .1);
+          border-color: $btnBlue;
+          background-color: rgba($btnBlue, .1);
           img{
             filter: invert(45%) sepia(15%) saturate(6682%) hue-rotate(179deg) brightness(102%) contrast(106%);
           }
           .checkmark {
-            background-color: rgba($lightBlue, .8);
+            background-color: rgba($btnBlue, .8);
           }
         }
         &.checked{
           input[type=checkbox]{
             &:checked ~ .checkmark {
-              background-color: $lightBlue;
+              background-color: $btnBlue;
               &:after {
                 @apply block;
               }
