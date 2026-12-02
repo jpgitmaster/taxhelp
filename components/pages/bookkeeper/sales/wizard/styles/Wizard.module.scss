@@ -5,6 +5,18 @@
   @apply w-220 mx-auto relative;
 }
 
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .statusRow {
   @apply flex flex-row items-center justify-end gap-3 mb-2 px-1 text-[12px];
 
@@ -51,7 +63,7 @@
   }
 
   &:hover {
-    background-color: rgba($lightBlue, .05);
+    background-color: rgba($btnBlueLight, .05);
   }
 
   .bubble {
@@ -75,15 +87,15 @@
   }
 
   &.active {
-    background-color: rgba($lightBlue, .08);
+    background-color: rgba($btnBlueLight, .08);
 
     .bubble {
-      background-color: $blue;
-      border-color: $blue;
+      background-color: $btnBlue;
+      border-color: $btnBlue;
       color: $white;
     }
     .label span {
-      color: $blue;
+      color: $btnBlue;
     }
   }
 
@@ -100,7 +112,7 @@
   background-color: $white;
   border: 1px solid rgba($gray, .7);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
-  @apply rounded-[18px] p-6 mb-5;
+  @apply rounded-[18px] px-5 py-6 mb-5;
 }
 
 .panelTitle {
@@ -119,7 +131,7 @@
 }
 
 .editToggle {
-  color: $blue;
+  color: $btnBlue;
   @apply flex flex-row items-center gap-1 text-[11px] font-semibold uppercase tracking-wide cursor-pointer normal-case;
 
   &:hover {
@@ -167,13 +179,12 @@
   :global(.ant-collapse-header) {
     @apply px-5! py-4! items-center!;
   }
-  :global(.ant-collapse-content) {
+  :global(.ant-collapse-panel) {
     border-top: none !important;
   }
-  :global(.ant-collapse-content-box) {
+  :global(.ant-collapse-body) {
     background-color: $white;
-    border-top: 1px dashed rgba($gray, 1.2);
-    @apply px-5! pt-4! pb-4!;
+    @apply px-5! py-[10px]!;
   }
   :global(.ant-collapse-expand-icon) {
     color: $darkgray;
@@ -184,8 +195,8 @@
   @apply flex flex-row items-center gap-3;
 
   .summaryIcon {
-    background-color: rgba($lightBlue, .1);
-    color: $blue;
+    background-color: rgba($btnBlueLight, .1);
+    color: $btnBlue;
     @apply w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold flex-shrink-0;
   }
 
@@ -274,7 +285,7 @@
     }
   }
 
-  input[type=text], select {
+  input[type=text], select, textarea {
     border: 1px solid rgba($gray, .9);
     background-color: $white;
     appearance: none;
@@ -283,21 +294,36 @@
 
     &:focus {
       outline: none;
-      border-color: $lightBlue;
-      box-shadow: 0 0 0 2px rgba($lightBlue, .15);
+      border-color: $btnBlueLight;
+      box-shadow: 0 0 0 2px rgba($btnBlueLight, .15);
     }
     &.readonly {
       background-color: $lightGray;
       color: $lightBlack;
     }
     &.invalid {
-      border-color: $red;
+      border: $fieldErrorBorder;
     }
+  }
+
+  .textarea {
+    resize: none;
+    font-family: inherit;
   }
 
   input[type=text]:read-only {
     background-color: $lightGray;
     color: $lightBlack;
+  }
+
+  // Display-only fields (e.g. the client View page) — flatter than an editable
+  // input so it doesn't look like a locked form field, just plain data.
+  input[type=text]:disabled {
+    background-color: $lightGray;
+    color: $lightBlack;
+    border: none;
+    border-bottom: 1px solid rgba($gray, .9);
+    @apply rounded-none px-3 py-2.5;
   }
 
   select {
@@ -309,16 +335,30 @@
   }
 
   &.hasError {
-    input[type=text], select {
-      border-color: $red !important;
+    input[type=text]:not([data-dropdown-search]), select {
+      border: $fieldErrorBorder !important;
     }
-    :global(.ant-picker) {
-      border-color: $red !important;
+    :global(.ant-picker), :global(.ant-select .ant-select-selector) {
+      border: $fieldErrorBorder !important;
     }
   }
 
   :global(.ant-picker) {
     @apply rounded-[10px]! w-full;
+  }
+
+  :global(.ant-select) {
+    @apply w-full;
+  }
+  :global(.ant-select .ant-select-selector) {
+    border: 1px solid rgba($gray, .9) !important;
+    background-color: $white !important;
+    min-height: 40px !important;
+    @apply rounded-[10px]! px-3! flex items-center;
+  }
+  :global(.ant-select-focused .ant-select-selector) {
+    border-color: $btnBlueLight !important;
+    box-shadow: 0 0 0 2px rgba($btnBlueLight, .15) !important;
   }
 
   .errmsg {
@@ -351,11 +391,11 @@
       @apply absolute opacity-0 w-0 h-0;
     }
     &:hover {
-      border-color: $lightBlue;
+      border-color: $btnBlueLight;
     }
     &.checked {
-      border-color: $blue;
-      background-color: rgba($lightBlue, .07);
+      border-color: $btnBlue;
+      background-color: rgba($btnBlueLight, .07);
 
       img {
         filter: invert(45%) sepia(15%) saturate(6682%) hue-rotate(179deg) brightness(102%) contrast(106%);
@@ -379,14 +419,19 @@
     &:hover {
       border-color: $darkgray;
     }
+    &:disabled {
+      color: $darkgray;
+      cursor: not-allowed;
+      opacity: .6;
+    }
   }
   &.primary {
-    background-color: $blue;
-    border-color: $blue;
+    background-color: $btnBlue;
+    border-color: $btnBlue;
     color: $white;
 
     &:hover {
-      background-color: $darkBlue;
+      background-color: $btnBlueHover;
     }
     &:disabled {
       background-color: $gray;
