@@ -61,7 +61,7 @@
     }
 
     &.invalid {
-      border-color: $red;
+      border: $fieldErrorBorder;
     }
   }
 }
