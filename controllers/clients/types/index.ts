@@ -5,6 +5,7 @@ interface ClientObj{
   rdo_code: string
   month_end: string
   created_at?: Date
+  is_active?: boolean
   id: number | null
   last_name: string
   trade_name: string
@@ -31,6 +32,17 @@ interface ClientObj{
     first_name: string
     middle_name: string
   }
+
+  substreet?: string
+  street?: string
+  barangay?: string
+  barangay_code?: string
+  city_municipality?: string
+  city_municipality_code?: string
+  province?: string
+  province_code?: string
+
+  idempotency_key?: string
 }
 
 type ClientErr = {
@@ -46,6 +58,10 @@ type ClientErr = {
   second_address: string
   registered_name: string;
   corporate_email: string;
+  street?: string;
+  barangay?: string;
+  city_municipality?: string;
+  province?: string;
 };
 
 interface Client{
@@ -76,6 +92,7 @@ interface ClientTableRow {
   classification: string
   registered_name: string
   representative_name: string
+  is_active?: boolean
 }
 export type {
     Client,

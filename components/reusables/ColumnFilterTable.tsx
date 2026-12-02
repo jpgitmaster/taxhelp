@@ -1,6 +1,6 @@
 import { ReactNode, useMemo } from 'react'
 import { Table } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
+import type { ColumnsType, TableRowSelection } from 'antd/es/table/interface'
 import type { SorterResult } from 'antd/es/table/interface'
 import DataPagination from './DataPagination'
 import scss from './styles/ColumnFilterTable.module.scss'
@@ -36,6 +36,26 @@ interface PropsDefinition<T> {
     onChange: (page: number) => void
     onPageSizeChange?: (pageSize: number) => void
   }
+  rowSelection?: TableRowSelection<T>
+  summary?: (data: readonly T[]) => ReactNode
+  // Table body scroll height in px; pass `false` to disable.
+  scrollY?: number | false
+}
+
+// Required columns keep their order; toggled-on optional columns append at the end,
+// before any right-fixed column. Exported so callers can derive the same column order.
+export function orderColumns<T>(
+  columns: ColumnFilterTableColumn<T>[],
+  selectedOptionalKeys: string[] = []
+): ColumnFilterTableColumn<T>[] {
+  const optionalColumns = columns.filter(c => c.optional)
+  const leftFrozen = columns.filter(c => !c.optional && c.frozen === 'left')
+  const defaultScrollable = columns.filter(c => !c.optional && !c.frozen)
+  const selectedOptional = selectedOptionalKeys
+    .map(key => optionalColumns.find(c => c.key === key))
+    .filter((c): c is ColumnFilterTableColumn<T> => !!c)
+  const rightFrozen = columns.filter(c => !c.optional && c.frozen === 'right')
+  return [...leftFrozen, ...defaultScrollable, ...selectedOptional, ...rightFrozen]
 }
 
 function ColumnFilterTable<T extends Record<string, any>>({
@@ -49,21 +69,14 @@ function ColumnFilterTable<T extends Record<string, any>>({
   onSortChange,
   selectedOptionalKeys = [],
   pagination,
+  rowSelection,
+  summary,
+  scrollY = false,
 }: PropsDefinition<T>) {
-  const optionalColumns = useMemo(
-    () => columns.filter(c => c.optional),
-    [columns]
+  const orderedColumns = useMemo(
+    () => orderColumns(columns, selectedOptionalKeys),
+    [columns, selectedOptionalKeys]
   )
-
-  const orderedColumns = useMemo(() => {
-    const leftFrozen = columns.filter(c => !c.optional && c.frozen === 'left')
-    const defaultScrollable = columns.filter(c => !c.optional && !c.frozen)
-    const selectedOptional = selectedOptionalKeys
-      .map(key => optionalColumns.find(c => c.key === key))
-      .filter((c): c is ColumnFilterTableColumn<T> => !!c)
-    const rightFrozen = columns.filter(c => !c.optional && c.frozen === 'right')
-    return [...leftFrozen, ...defaultScrollable, ...selectedOptional, ...rightFrozen]
-  }, [columns, selectedOptionalKeys, optionalColumns])
 
   const flexibleWidths = useMemo(() => {
     const flexibleCols = orderedColumns.filter(c => c.flexible)
@@ -100,7 +113,7 @@ function ColumnFilterTable<T extends Record<string, any>>({
   const totalColumnsWidth = useMemo(() => {
     const sum = visibleColumns.reduce((total, c) => total + (typeof c.width === 'number' ? c.width : 120), 0)
     return width ? Math.max(sum, width) : sum
-  }, [orderedColumns, width])
+  }, [visibleColumns, width])
 
   return (
     <div className={scss.wrapper} style={width ? { width: `${width}px`, maxWidth: `${width}px` } : undefined}>
@@ -111,8 +124,10 @@ function ColumnFilterTable<T extends Record<string, any>>({
           dataSource={dataSource}
           loading={loading}
           pagination={false}
-          scroll={{ x: totalColumnsWidth }}
+          scroll={{ x: totalColumnsWidth, y: scrollY || undefined }}
           tableLayout="fixed"
+          rowSelection={rowSelection}
+          summary={summary}
           onChange={(_pagination, _filters, sorter) => {
             if (!onSortChange) return
             const s = (Array.isArray(sorter) ? sorter[0] : sorter) as SorterResult<T> | undefined

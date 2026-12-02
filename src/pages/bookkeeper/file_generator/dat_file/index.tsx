@@ -25,7 +25,6 @@ const DAT_File_V = () => {
       record,
       loader,
       clientArr,
-      tableWidth,
       clientLoader,
       childOptions,
       displayClients,
@@ -402,7 +401,7 @@ const DAT_File_V = () => {
               Download as DAT File
             </button>
           </div>
-          <div className={scss.tableRecords} style={{width:tableWidth+'px'}}>
+          <div className={scss.tableRecords}>
             { (loader || statLoader) && <Loader scss={scss} position='absolute' />}
             <Table
               rowKey='id'

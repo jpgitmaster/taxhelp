@@ -1,13 +1,14 @@
 import Image from 'next/image'
 import { CirclePicker } from 'react-color'
-import { CloseOutlined } from '@ant-design/icons';
 import useGlobal from '@/controllers/global/useGlobal';
 import Loader from '@/components/reusables/RotatingLoader';
 import useQueryUsers from '@/controllers/users/api/queries';
 import scss from './../documents/styles/CustomDropdown.module.scss'
+import cs from './ScheduleCategoryDropdown.module.scss'
 import ValidatorV3 from '@/components/reusables/validation/ValidatorV3'
 import useMutationSchedules from '@/controllers/dashboard/api/mutations';
-import { useRef, useEffect, MouseEvent, Dispatch, SetStateAction, useState, ChangeEvent } from 'react'
+import { OPEN_EVENT } from '@/components/reusables/SearchDropdown'
+import { useRef, useId, useEffect, MouseEvent, Dispatch, SetStateAction, useState, ChangeEvent } from 'react'
 export default function ScheduleCategoryDropdown(props: {
     err: boolean
     doc: {
@@ -27,10 +28,11 @@ export default function ScheduleCategoryDropdown(props: {
 
     handleToggle(dropdown: string): void
     handleSelectCategory(selectedCategory: {
+        id: number | null,
         name: string,
         color: string
     }): void
-    
+
 }) {
     const {
         doc,
@@ -57,7 +59,7 @@ export default function ScheduleCategoryDropdown(props: {
         getUser
     } = useQueryUsers()
     const { data: user } = getUser()
-    const [catErr, setCatErr] = useState<any>({
+    const [catErr, setCatErr] = useState<Record<string, string>>({
         name: '',
         color: ''
     })
@@ -101,6 +103,19 @@ export default function ScheduleCategoryDropdown(props: {
     };
     const ref = useOutsideClick(handleClickOutside)
 
+    // Joins SearchDropdown's "only one open at a time" broadcast, since stopPropagation
+    // above would otherwise block other dropdowns' outside-click listeners from firing.
+    const id = useId()
+    useEffect(() => {
+        const handleOtherOpen = (e: Event) => {
+            const customEvent = e as CustomEvent<string>
+            if (customEvent.detail !== id) setDisplayCategory(false)
+        }
+        window.addEventListener(OPEN_EVENT, handleOtherOpen)
+        return () => window.removeEventListener(OPEN_EVENT, handleOtherOpen)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id])
+
     const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = event.target
         // setRole({ ...role, [name]: value });
@@ -127,21 +142,33 @@ export default function ScheduleCategoryDropdown(props: {
         if (validation_has_error) {
             const timer = setTimeout(() => {
                 setLoader(false)
-                setCatErr(validation_errors)
+                // flat field validations always yield string messages (the
+                // { value } shape only appears for nested array validations)
+                setCatErr(validation_errors as Record<string, string>)
                 return false
             }, 500)
             return () => clearTimeout(timer)
         }
 
         createCategory.mutate(cat, {
-            onSuccess: () => {
+            onSuccess: (res) => {
+                // Attach the newly created category directly, not just add it to the list.
+                const created = res?.category
+                if (created) {
+                    handleSelectCategory({
+                        id: created.id,
+                        name: created.name,
+                        color: created.color,
+                    })
+                }
                 setCat({ name: '', color: '' })
                 setCatErr({ name: '', color: '' })
                 setDisplayAddCat(false)
+                setDisplayCategory(false)
                 setLoader(false)
             }
         })
-        
+
     }
 
     const handleUpdateCategory = () => {
@@ -155,7 +182,9 @@ export default function ScheduleCategoryDropdown(props: {
         if (validation_has_error) {
             const timer = setTimeout(() => {
                 setLoader(false)
-                setCatErr(validation_errors)
+                // flat field validations always yield string messages (the
+                // { value } shape only appears for nested array validations)
+                setCatErr(validation_errors as Record<string, string>)
                 return false
             }, 500)
             return () => clearTimeout(timer)
@@ -167,6 +196,7 @@ export default function ScheduleCategoryDropdown(props: {
                 onSuccess: () => {
                     if (doc.selectedCategory.name === editCat.name) {
                         handleSelectCategory({
+                            id: editCat.id,
                             name: cat.name,
                             color: cat.color
                         })
@@ -194,162 +224,179 @@ export default function ScheduleCategoryDropdown(props: {
     const canCreateCategory = categoryCount < limit;
     return (
         <div className={scss.customDropdown} onClick={handleHeaderClick}>
-            <div className={scss.dropdownInput + (err ? ' '+scss.err : '')} onClick={() => handleToggle('categories')} ref={ref}
+            <div className={scss.dropdownInput + ' ' + cs.triggerBox + (err ? ' '+scss.err : '')} onClick={() => {
+                if (!displayCategory) window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }))
+                handleToggle('categories')
+            }} ref={ref}
                 role="combobox"
                 aria-labelledby="selectedCategory"
-                aria-expanded="false"
+                aria-expanded={displayCategory}
+                aria-controls="scheduleCategoryPanel"
                 tabIndex={0}
             >
                 <div className={scss.arrow +' '+ (displayCategory ? scss.open : scss.close)}>
                     <Image src='/svgs/arrowDown.svg' alt='Arrow Down Icon' priority width={12} height={12} unoptimized={true} />
                 </div>
-                <div className={scss.selected} style={{
-                    fontSize: '11px',
-                    marginTop: '3px',
-                    display: 'flex',
-                    flexDirection: 'row',
-                    alignItems: 'center'
-                }}>
-                    <div style={{
-                        backgroundColor: doc.selectedCategory.color,
-                        height: '10px', width: '10px',
-                        borderRadius: '50%', marginRight: '5px'
-                    }}></div>
-                    {doc.selectedCategory.name} &nbsp; {err}
+                <div className={scss.selected + ' ' + cs.triggerValue}>
+                    {
+                        doc.selectedCategory.name ?
+                        <>
+                            <span className={cs.dot} style={{ backgroundColor: doc.selectedCategory.color }}></span>
+                            {doc.selectedCategory.name}
+                        </>
+                        :
+                        <span className={scss.placeholder}>Select category</span>
+                    }
                 </div>
             </div>
             {
                 displayCategory &&
-                <div className={scss.dropwdownList} style={{padding: '10px 8px 30px', marginTop: '-5px'}}>
+                <div id="scheduleCategoryPanel" className={scss.dropwdownList + ' ' + cs.panel}>
                     {(categoryLoader || loader) && (
                         <Loader scss={scss} position='absolute' />
                     )}
-                    {isEnterprise && (
-                        <div className={scss.dropwdownSearch + ' ' + scss.npt}>
-                            <div className={scss.searchIcon}>
-                                <Image
-                                    src="/svgs/search.svg"
-                                    alt="Search"
-                                    priority
-                                    width={12}
-                                    height={12}
-                                    unoptimized={true}
-                                />
-                            </div>
-
-                            <input
-                                type="text"
-                                name="categorySearch"
-                                value={categorySearch}
-                                placeholder="Enter category name..."
-                                onChange={(e) => setCategorySearch(e.target.value)}
-                            />
-                        </div>
-                    )}
                     {
                         !displayAddCat ?
-                            (
-                                schedCategories?.length ?
-                                    <ul style={{height: '100px', padding: 0, margin: '5px 0 0'}}>
-                                        {
-                                            schedCategories?.length ? schedCategories?.map((option: { id: number,  name: string, color: string }) => 
-                                                <li key={option.id} onClick={() => {
-                                                    setDisplayCategory(false)
-                                                    handleSelectCategory(option)
-                                                }}
-                                                style={{
-                                                    padding: '4px',
-                                                    display: 'flex',
-                                                    flexDirection: 'row',
-                                                    alignItems: 'center'
-                                                }}
-                                                >
-                                                    <div style={{
-                                                        backgroundColor: option.color,
-                                                        height: '10px', width: '10px',
-                                                        borderRadius: '50%', marginRight: '5px'
-                                                    }}></div>
-                                                    {option.name}
-
-                                                    <button type='button' className={scss.action+' '+scss.edit}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation()
-                                                            setEditCat(option);   // load selected category into edit mode
-                                                            setDisplayAddCat(true); // reuse your form UI
-                                                            setCat({ name: option.name, color: option.color });
-                                                        }}
-                                                    >
-                                                        <Image src='/svgs/edit.svg' alt='Edit' priority width={20} height={20} unoptimized={true} />
-                                                    </button>
-                                                </li>
-                                            )
-                                            : null
-                                        }
-                                    </ul>
-                                    :
-                                    <div className={scss.noCategory}>
-                                        No category yet
+                        <>
+                            {isEnterprise && (
+                                <div className={scss.dropwdownSearch + ' ' + scss.npt}>
+                                    <div className={scss.searchIcon}>
+                                        <Image
+                                            src="/svgs/search.svg"
+                                            alt="Search"
+                                            priority
+                                            width={12}
+                                            height={12}
+                                            unoptimized={true}
+                                        />
                                     </div>
-                            )
-                        :
-                        <div className={scss.categoryCreation}>
-                            <button onClick={() =>
-                                {
-                                    setDisplayAddCat(false);
-                                    setCat({ name: '', color: '' });
-                                    setCatErr({ name: '', color: '' });
-                                }
-                            } className={scss.categoryClose}>
-                                <CloseOutlined style={{width: '100%'}} />
-                            </button>
-                            <div className={scss.inputCategory + ((catErr.name || catErr.color) ? ' '+scss.catErr : '')}>
-                                <div className={scss.selectedColor} style={{
-                                    backgroundColor: cat.color || ''
-                                }}></div>
-                                <input
-                                    type='text'
-                                    name='name'
-                                    placeholder='Category Name'
-                                    value={cat.name}
-                                    maxLength={30}
-                                    onKeyUp={handleBlur}
-                                    onChange={handleChange}
-                                    style={{marginBottom: '20px'}}
-                                />
-                                <span className={scss.catErr}>{catErr.name ? catErr.name : catErr.color ? catErr.color : ''}&nbsp;</span>
+
+                                    <input
+                                        type="text"
+                                        name="categorySearch"
+                                        value={categorySearch}
+                                        placeholder="Enter category name..."
+                                        onChange={(e) => setCategorySearch(e.target.value)}
+                                    />
+                                </div>
+                            )}
+                            <div className={cs.panelHead}>
+                                <span className={cs.panelTitle}>Categories</span>
+                                {Number.isFinite(limit) && limit > 0 && (
+                                    <span className={cs.usage}>{categoryCount} of {limit} used</span>
+                                )}
                             </div>
-                            <CirclePicker
-                                width='220px'
-                                circleSize={15}
-                                circleSpacing={8}
-                                onChangeComplete={handleColorChange}
-                                color={cat.color || ''}
+                            {
+                                schedCategories?.length ?
+                                <ul className={cs.catList}>
+                                    {schedCategories.map((option: { id: number,  name: string, color: string }) =>
+                                        <li key={option.id} onClick={() => {
+                                            setDisplayCategory(false)
+                                            handleSelectCategory(option)
+                                        }}>
+                                            <span className={cs.dot} style={{ backgroundColor: option.color }}></span>
+                                            <span className={cs.catName}>{option.name}</span>
+
+                                            <button type='button' className={cs.editBtn}
+                                                aria-label={'Edit '+option.name}
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    setEditCat(option);   // load selected category into edit mode
+                                                    setDisplayAddCat(true); // reuse the form UI
+                                                    setCat({ name: option.name, color: option.color });
+                                                }}
+                                            >
+                                                <Image src='/svgs/edit.svg' alt='Edit' priority width={14} height={14} unoptimized={true} />
+                                            </button>
+                                        </li>
+                                    )}
+                                </ul>
+                                :
+                                <div className={cs.emptyState}>
+                                    <strong>No categories yet</strong>
+                                    <span>Create one to color-code your schedules.</span>
+                                </div>
+                            }
+                            <div className={cs.panelFoot}>
+                                {
+                                    canCreateCategory ?
+                                    <button
+                                        type="button"
+                                        className={cs.addBtn}
+                                        onClick={() => {
+                                            setEditCat(null);
+                                            setCat({ name: "", color: "" });
+                                            setDisplayAddCat(true);
+                                        }}
+                                    >
+                                        + New category
+                                    </button>
+                                    : plan ?
+                                    <p className={cs.limitNote}>
+                                        All {limit} category slots on your {plan} plan are in use.
+                                        Edit an existing category or upgrade your plan to add more.
+                                    </p>
+                                    : null
+                                }
+                            </div>
+                        </>
+                        :
+                        <div className={cs.catForm}>
+                            <div className={cs.formHead}>
+                                {isEditing ? 'Edit category' : 'New category'}
+                            </div>
+                            <input
+                                type='text'
+                                name='name'
+                                placeholder='Category name'
+                                value={cat.name}
+                                maxLength={30}
+                                onKeyUp={handleBlur}
+                                onChange={handleChange}
+                                className={cs.nameInput + ((catErr.name || catErr.color) ? ' '+cs.hasErr : '')}
                             />
-                        </div>
-                    }
-                    {(canCreateCategory || isEditing) && (
-                        <div className={scss.createNewCategory}>
-                            {!displayAddCat ? (
-                                <button
-                                    type="button"
+                            <span className={cs.formErr}>{catErr.name ? catErr.name : catErr.color ? catErr.color : ''}&nbsp;</span>
+                            <div className={cs.colorRow}>
+                                <div className={cs.previewPill}>
+                                    <span className={cs.dot} style={{ backgroundColor: cat.color || '#ccc' }}></span>
+                                    <span className={cs.previewName + (cat.name ? '' : ' '+cs.ghost)}>
+                                        {cat.name || 'Category preview'}
+                                    </span>
+                                </div>
+                                <CirclePicker
+                                    width='220px'
+                                    circleSize={15}
+                                    circleSpacing={8}
+                                    onChangeComplete={handleColorChange}
+                                    color={cat.color || ''}
+                                />
+                                <label className={cs.customColorSwatch} title='Pick a custom color'>
+                                    <input
+                                        type='color'
+                                        value={cat.color || '#000000'}
+                                        onChange={(e) => handleColorChange({ hex: e.target.value })}
+                                    />
+                                </label>
+                            </div>
+                            <div className={cs.formFoot}>
+                                <button type='button' className={cs.cancelBtn}
                                     onClick={() => {
                                         setEditCat(null);
-                                        setCat({ name: "", color: "" });
-                                        setDisplayAddCat(true);
+                                        setDisplayAddCat(false);
+                                        setCat({ name: '', color: '' });
+                                        setCatErr({ name: '', color: '' });
                                     }}
                                 >
-                                    Create New Category
+                                    Cancel
                                 </button>
-                            ) : (
-                                <button
-                                    type="button"
+                                <button type='button' className={cs.saveBtn}
                                     onClick={isEditing ? handleUpdateCategory : handleCreateCategory}
                                 >
-                                    {isEditing ? "Update Category" : "Save New Category"}
+                                    {isEditing ? 'Update category' : 'Save category'}
                                 </button>
-                            )}
+                            </div>
                         </div>
-                    )}
+                    }
                 </div>
             }
         </div>

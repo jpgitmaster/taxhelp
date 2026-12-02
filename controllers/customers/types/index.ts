@@ -13,6 +13,16 @@ interface CustomerObj{
   second_address: string
   classification: string
   registered_name: string
+  idempotency_key?: string
+  is_active?: boolean
+  substreet?: string
+  street?: string
+  barangay?: string
+  barangay_code?: string
+  city_municipality?: string
+  city_municipality_code?: string
+  province?: string
+  province_code?: string
 }
 
 type CustomerErr = {
@@ -27,6 +37,10 @@ type CustomerErr = {
   second_address: string
   classification: string
   registered_name: string
+  street?: string
+  barangay?: string
+  city_municipality?: string
+  province?: string
 };
 
 interface Customer{

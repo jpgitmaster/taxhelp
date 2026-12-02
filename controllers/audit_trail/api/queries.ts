@@ -14,9 +14,20 @@ const useQueryAuditTrail = () => {
         action: string,
         resourceType: string,
         search: string,
+        sortBy?: string | null,
+        sortOrder?: 'asc' | 'desc'
     ) => {
         return useQuery<AuditLogsData, Error>({
-            queryKey: ['audit-logs', page, page_size, action, resourceType, search],
+            queryKey: [
+                'audit-logs',
+                page,
+                page_size,
+                action,
+                resourceType,
+                search,
+                sortBy ?? null,
+                sortOrder ?? 'desc'
+            ],
             queryFn: async () => {
                 const res = await api({
                     method: 'GET',
@@ -27,6 +38,7 @@ const useQueryAuditTrail = () => {
                         action: action || undefined,
                         resource_type: resourceType || undefined,
                         search: search || undefined,
+                        ...(sortBy ? { sort_by: sortBy, sort_order: sortOrder || 'desc' } : {}),
                     },
                 })
 

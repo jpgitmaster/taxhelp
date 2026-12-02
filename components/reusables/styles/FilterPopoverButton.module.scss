@@ -1,22 +1,61 @@
 @use '@/styles/colors' as *;
 @reference 'tailwindcss';
 
+// The actual portal wrapper AntD creates for the popup (see rootClassName on
+// the Dropdown in FilterPopoverButton.tsx) — overrides its inline z-index.
+// ColumnFilterTable's `.tableWrap` now contains its own internal z-index
+// values (AntD's sticky/fixed columns can reach 25+) behind an explicit
+// z-index:0 stacking context of its own, so from the outside the whole
+// table only ever presents as z-index 0 — this just needs to clear that,
+// while staying below the in-page AppHeader bar (z-index: 10) and the app
+// shell's fixed top bar/sidebar (z-index: 50).
+:global(.ant-dropdown).dropdownRoot {
+  z-index: 5 !important;
+}
+
 .trigger {
-  background-color: rgba($lightBlue, .12);
+  position: relative;
+  background-color: #eaf2ff;
   border: 1px solid transparent;
-  color: $blue;
-  @apply flex flex-row items-center gap-1.5 rounded-[10px] text-[12px] font-bold px-4 py-2 cursor-pointer transition-colors whitespace-nowrap;
+  color: $btnBlue;
+  @apply flex flex-row items-center gap-1.5 h-10 rounded-[10px] text-[12px] font-bold px-4 cursor-pointer transition-colors whitespace-nowrap;
 
   &:hover {
-    background-color: rgba($lightBlue, .22);
+    background-color: #d6e6ff;
   }
 
   &.active {
-    background-color: rgba($lightBlue, .28);
+    background-color: #c7ddff;
+  }
+
+  // "Needs input" — the field(s) inside are required and still unfilled.
+  // Amber rather than red/error: the user hasn't done anything wrong yet,
+  // they just haven't configured a required value. Takes precedence over
+  // .active visually since there's nothing meaningful to show as "active"
+  // while the required value is still missing.
+  &.requiredUnmet {
+    background-color: #fff6e5;
+    border-color: #f0b429;
+    color: #a66a00;
+
+    &:hover {
+      background-color: #ffefc7;
+    }
   }
 }
 
+.requiredDot {
+  background-color: #f0b429;
+  border: 1.5px solid $white;
+  @apply absolute top-[-3px] right-[-3px] w-2.5 h-2.5 rounded-full;
+}
+
 .panel {
+  // Kept in sync with the .dropdownRoot wrapper override above — this inner
+  // value mostly doesn't matter once that wrapper's own z-index is set, but
+  // keeping both consistent avoids confusion if one is read without the other.
+  position: relative;
+  z-index: 5;
   background-color: $white;
   border: 1px solid rgba($gray, .7);
   box-shadow: 0 12px 32px rgba(0, 0, 0, .12);
@@ -40,7 +79,7 @@
   @apply flex flex-row items-center gap-2 flex-1 min-w-0;
 
   :global(.ant-picker),
-  :global(.ant-select-selector) {
+  :global(.ant-select .ant-select-selector) {
     border: none !important;
     box-shadow: none !important;
     background: transparent !important;
@@ -49,6 +88,11 @@
 
   :global(.ant-picker) {
     width: auto !important;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  :global(.ant-select) {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -81,12 +125,12 @@
 }
 
 .searchBtn {
-  background-color: $blue;
-  border: 1px solid $border_blue;
+  background-color: $btnBlue;
+  border: 1px solid $btnBlue;
   color: $white;
   @apply rounded-full text-[13px] font-semibold px-5 py-1.5 cursor-pointer transition-colors ml-auto;
 
   &:hover {
-    background-color: $darkBlue;
+    background-color: $btnBlueHover;
   }
 }

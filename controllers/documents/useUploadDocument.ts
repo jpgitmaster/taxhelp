@@ -2,7 +2,6 @@ import dayjs from 'dayjs'
 import * as XLSX from 'xlsx'
 import useDocumentAPI from './api'
 import { ExcelRow } from './types'
-import { notification } from 'antd'
 import {
     useState,
     useEffect,
@@ -11,7 +10,7 @@ import {
 } from 'react'
 import useQueryClients from '../clients/api/queries'
 import useQueryUsers from '@/controllers/users/api/queries'
-import useMutationDocuments from './api/mutation'
+import useMutationDocuments, { extractApiErrorMessage } from './api/mutation'
 
 const useUploadDocuments = () => {
     const {
@@ -142,8 +141,15 @@ const useUploadDocuments = () => {
         //     ]
         // },
     ]
+    const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
+
     const [width_, setWidth] = useState(0)
     const [file, setFile] = useState<File | null>(null)
+    const [fileSizeError, setFileSizeError] = useState<string | null>(null)
+    // True during the fixed 2s "preparing" delay before the download request fires.
+    const [isPreparingDownload, setIsPreparingDownload] = useState(false)
+    // handleDAT_Upload errors render via Toast; null means hidden.
+    const [uploadError, setUploadError] = useState<string | null>(null)
     const [displayClients, setDisplayClients] = useState(false)
     const [displayDocsTbl, setDisplayDocsTbl] = useState(false)
     const [deletedRowIds, setDeletedRowIds] = useState<number[]>([])
@@ -172,6 +178,7 @@ const useUploadDocuments = () => {
             first_name: '',
             trade_name: '',
             registered_name: '',
+            tin: '',
         },
     })
     const selectedParent = options.find(
@@ -219,6 +226,9 @@ const useUploadDocuments = () => {
             key: 'taxableMonth',
             title: 'Taxable Month',
             dataIndex: 'taxableMonth',
+            frozen: 'left' as const,
+            width: 170,
+            sorter: true,
 
             render: (value: any) =>
                 value
@@ -226,15 +236,17 @@ const useUploadDocuments = () => {
                           typeof value === 'number'
                               ? XLSX.SSF.format('m/d/yyyy', value)
                               : value
-                      ).format('MM-YYYY')
+                      ).format('MMM YYYY')
                     : '',
         },
 
         {
             key: 'tin',
-            title: 'Taxpayer Identification Number',
+            title: 'TIN',
             dataIndex: 'tin',
             width: 180,
+            frozen: 'left' as const,
+            sorter: true,
 
             render: (value: string) => formatTIN(value),
         },
@@ -243,18 +255,26 @@ const useUploadDocuments = () => {
             key: 'branchCode',
             title: 'Branch Code',
             dataIndex: 'branchCode',
+            width: 150,
+            sorter: true,
+            optional: true,
         },
 
         {
             key: 'individualName',
             title: 'Individual Name',
             dataIndex: 'individualName',
+            sorter: true,
+            width: 240,
+            optional: true,
         },
 
         {
             key: 'registeredName',
             title: 'Registered Name',
             dataIndex: 'registeredName',
+            width: 280,
+            sorter: true,
         },
     ]
 
@@ -269,17 +289,25 @@ const useUploadDocuments = () => {
             key: 'address1',
             title: 'First Address',
             dataIndex: 'address1',
+            sorter: true,
+            width: 260,
+            optional: true,
         },
 
         {
             key: 'address2',
             title: 'Second Address',
             dataIndex: 'address2',
+            sorter: true,
+            width: 260,
+            optional: true,
         },
         {
             key: 'exempt_sales',
             title: 'Exempt Sales',
             dataIndex: 'exempt_sales',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -287,6 +315,8 @@ const useUploadDocuments = () => {
             key: 'zero_rated_sales',
             title: 'Zero-Rated Sales',
             dataIndex: 'zero_rated_sales',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -294,6 +324,8 @@ const useUploadDocuments = () => {
             key: 'vatable_sales',
             title: 'Vatable Sales',
             dataIndex: 'vatable_sales',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -301,6 +333,8 @@ const useUploadDocuments = () => {
             key: 'gross_amount',
             title: 'Gross Amount',
             dataIndex: 'gross_amount',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -308,6 +342,8 @@ const useUploadDocuments = () => {
             key: 'vat_rate',
             title: 'VAT Rate',
             dataIndex: 'vat_rate',
+            width: 110,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -315,6 +351,8 @@ const useUploadDocuments = () => {
             key: 'vat_amount',
             title: 'VAT Amount',
             dataIndex: 'vat_amount',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -322,6 +360,8 @@ const useUploadDocuments = () => {
             key: 'gross_taxable',
             title: 'Gross Taxable',
             dataIndex: 'gross_taxable',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
     ]
@@ -337,17 +377,25 @@ const useUploadDocuments = () => {
             key: 'address1',
             title: 'First Address',
             dataIndex: 'address1',
+            sorter: true,
+            width: 260,
+            optional: true,
         },
 
         {
             key: 'address2',
             title: 'Second Address',
             dataIndex: 'address2',
+            sorter: true,
+            width: 260,
+            optional: true,
         },
         {
             key: 'exempt_purchases',
             title: 'Exempt Purchases',
             dataIndex: 'exempt_purchases',
+            width: 170,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -355,6 +403,8 @@ const useUploadDocuments = () => {
             key: 'zero_rated_purchases',
             title: 'Zero-Rated Purchases',
             dataIndex: 'zero_rated_purchases',
+            width: 180,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -362,6 +412,8 @@ const useUploadDocuments = () => {
             key: 'vatable_purchases',
             title: 'Vatable Purchases',
             dataIndex: 'vatable_purchases',
+            width: 170,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -369,7 +421,8 @@ const useUploadDocuments = () => {
             key: 'vatable_purchase_of_services',
             title: 'Vatable Purchase of Services',
             dataIndex: 'vatable_purchase_of_services',
-            width: 180,
+            width: 220,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -377,7 +430,8 @@ const useUploadDocuments = () => {
             key: 'vatable_purchase_of_capital_goods',
             title: 'Vatable Purchase of Capital Goods',
             dataIndex: 'vatable_purchase_of_capital_goods',
-            width: 180,
+            width: 230,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -386,7 +440,8 @@ const useUploadDocuments = () => {
             title:
                 'Vatable Purchase of Goods other than Capital Goods',
             dataIndex: 'vatable_purchase_of_other_goods',
-            width: 180,
+            width: 250,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -394,6 +449,8 @@ const useUploadDocuments = () => {
             key: 'gross_amount',
             title: 'Gross Amount',
             dataIndex: 'gross_amount',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -401,6 +458,8 @@ const useUploadDocuments = () => {
             key: 'vat_rate',
             title: 'VAT Rate',
             dataIndex: 'vat_rate',
+            width: 110,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -408,6 +467,8 @@ const useUploadDocuments = () => {
             key: 'vat_amount',
             title: 'VAT Amount',
             dataIndex: 'vat_amount',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
 
@@ -415,6 +476,8 @@ const useUploadDocuments = () => {
             key: 'gross_taxable',
             title: 'Gross Taxable',
             dataIndex: 'gross_taxable',
+            width: 160,
+            sorter: true,
             render: formatNumber,
         },
     ]
@@ -430,23 +493,31 @@ const useUploadDocuments = () => {
             key: 'atc_code',
             title: 'ATC Code',
             dataIndex: 'atc_code',
+            width: 130,
+            sorter: true,
         },
         {
             key: 'income_payment',
             title: 'Amount of Income Payment',
             dataIndex: 'income_payment',
+            width: 190,
+            sorter: true,
             render: formatNumber,
         },
         {
             key: 'tax_rate',
             title: 'Tax Rate',
             dataIndex: 'tax_rate',
+            width: 110,
+            sorter: true,
             render: formatNumber,
         },
         {
             key: 'tax_amount',
             title: 'Amount of Tax Withheld',
             dataIndex: 'tax_amount',
+            width: 170,
+            sorter: true,
             render: formatNumber,
         },
     ]
@@ -462,23 +533,31 @@ const useUploadDocuments = () => {
             key: 'atc_code',
             title: 'ATC Code',
             dataIndex: 'atc_code',
+            width: 130,
+            sorter: true,
         },
         {
             key: 'income_payment',
             title: 'Amount of Income Payment',
             dataIndex: 'income_payment',
+            width: 190,
+            sorter: true,
             render: formatNumber,
         },
         {
             key: 'tax_rate',
             title: 'Tax Rate',
             dataIndex: 'tax_rate',
+            width: 110,
+            sorter: true,
             render: formatNumber,
         },
         {
             key: 'tax_amount',
             title: 'Amount of Tax Withheld',
             dataIndex: 'tax_amount',
+            width: 170,
+            sorter: true,
             render: formatNumber,
         },
     ]
@@ -514,11 +593,16 @@ const useUploadDocuments = () => {
     |--------------------------------------------------------------------------
     */
 
-    const detectSheet = (workbook: XLSX.WorkBook) => {
-        let salesSheet = null
-        let purchaseSheet = null
-        let qapSheet = null
-        let sawtSheet = null
+    const detectSheet = (workbook: XLSX.WorkBook): {
+        salesSheet: string | null
+        purchaseSheet: string | null
+        qapSheet: string | null
+        sawtSheet: string | null
+    } => {
+        let salesSheet: string | null = null
+        let purchaseSheet: string | null = null
+        let qapSheet: string | null = null
+        let sawtSheet: string | null = null
 
         workbook.SheetNames.forEach(name => {
             const upper = name.toUpperCase()
@@ -583,8 +667,7 @@ const useUploadDocuments = () => {
             middleName,
 
             individualName:
-                `${firstName} ${lastName}`.trim() +
-                (middleName ? `, ${middleName}` : ''),
+                (`${firstName} ${lastName}`.trim() + (middleName ? `, ${middleName}` : '')) || '-',
 
             address1: address1 || '-',
             address2: address2 || '-',
@@ -599,11 +682,12 @@ const useUploadDocuments = () => {
 
     const mapRow = (
         row: any,
-        index: number
+        index: number,
+        type: string = doc.selectedTable.value
     ): ExcelRow & { id: number } => {
         const base = mapBaseRow(row, index)
 
-        switch (doc.selectedTable.value) {
+        switch (type) {
             case 'SALES':
                 return {
                     ...base,
@@ -685,7 +769,7 @@ const useUploadDocuments = () => {
 
             default:
                 throw new Error(
-                    `Unsupported document type: ${doc.selectedTable.value}`
+                    `Unsupported document type: ${type}`
                 )
         }
     }
@@ -695,6 +779,43 @@ const useUploadDocuments = () => {
     | PARSE WORKBOOK
     |--------------------------------------------------------------------------
     */
+
+    const DOC_TYPE_DISPLAY_LABEL: Record<string, string> = {
+        SALES: 'SLS',
+        PURCHASES: 'SLP',
+        QAP: 'QAP',
+        SAWT: 'SAWT',
+    }
+
+    // Parses one sheet under one type's schema, tagging each row with that
+    // type so the Document Type column has something to show.
+    const parseSheetRows = (
+        workbook: XLSX.WorkBook,
+        sheetName: string,
+        type: string,
+        idOffset: number
+    ) => {
+        const sheet = workbook.Sheets[sheetName]
+
+        const rawJson = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, {
+            defval: '',
+        })
+
+        const json = rawJson.map(row =>
+            Object.entries(row).reduce(
+                (acc, [key, value]) => {
+                    acc[key.trim()] = value
+                    return acc
+                },
+                {} as Record<string, any>
+            )
+        )
+
+        return json.map((row, index) => ({
+            ...mapRow(row, idOffset + index, type),
+            documentType: DOC_TYPE_DISPLAY_LABEL[type] ?? type,
+        }))
+    }
 
     const parseWorkbook = (workbook: XLSX.WorkBook) => {
         const {
@@ -736,33 +857,16 @@ const useUploadDocuments = () => {
         // console.log('Detected Sheet:', sheetName)
 
         if (!sheetName) {
-            alert(
-                `No worksheet found for ${doc.selectedTable.value}`
-            )
+            const shortLabel = DOC_TYPE_DISPLAY_LABEL[doc.selectedTable.value] ?? doc.selectedTable.value
+            // Clear the previous type's rows too — otherwise they'd keep
+            // rendering under the new type's columns instead of an empty state.
+            setRows([])
+            setAllRows([])
+            setUploadError(`This file doesn't have a ${shortLabel} worksheet.`)
             return
         }
 
-        const sheet = workbook.Sheets[sheetName]
-
-        const rawJson = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, {
-            defval: '',
-        })
-
-        const json = rawJson.map(row =>
-            Object.entries(row).reduce(
-                (acc, [key, value]) => {
-                    acc[key.trim()] = value
-                    return acc
-                },
-                {} as Record<string, any>
-            )
-        )
-        // console.log(json[0])
-        // console.log(Object.keys(json[0] || {}))
-
-        const mappedRows = json.map((row, index) =>
-            mapRow(row, index)
-        )
+        const mappedRows = parseSheetRows(workbook, sheetName, doc.selectedTable.value, 0)
 
         // console.log('Mapped Rows:', mappedRows.length)
         // console.log('First Mapped Row:', mappedRows[0])
@@ -794,6 +898,22 @@ const useUploadDocuments = () => {
     |--------------------------------------------------------------------------
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | HANDLE REMOVE FILE
+    |--------------------------------------------------------------------------
+    */
+
+    const handleRemoveFile = () => {
+        setFile(null)
+        setRows([])
+        setAllRows([])
+        setDeletedRowIds([])
+        setSelectedRowKeys([])
+        setSelectedMonth(null)
+        setFileSizeError(null)
+    }
+
     const handleFileChange = (
         e: ChangeEvent<HTMLInputElement>
     ) => {
@@ -801,7 +921,20 @@ const useUploadDocuments = () => {
 
         if (!f) return
 
+        if (f.size > MAX_FILE_SIZE_BYTES) {
+            setFileSizeError('File exceeds the 5 MB maximum size. Please choose a smaller file.')
+            e.target.value = ''
+            return
+        }
+
+        setFileSizeError(null)
         setFile(f)
+
+        // A new file invalidates any Step-2 selections/filters made against
+        // the previous file's rows.
+        setDeletedRowIds([])
+        setSelectedRowKeys([])
+        setSelectedMonth(null)
 
         const reader = new FileReader()
 
@@ -903,23 +1036,26 @@ const useUploadDocuments = () => {
         try {
             const res = await downloadTemplate()
 
-            if (res?.data) {
-                const blob = new Blob([res.data], {
-                    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                })
-
-                const url = window.URL.createObjectURL(blob)
-                const link = document.createElement('a')
-                link.href = url
-                link.download = 'template.xlsx'
-                document.body.appendChild(link)
-                link.click()
-
-                link.remove()
-                window.URL.revokeObjectURL(url)
+            if (!res?.data) {
+                setUploadError('Could not download the template. Please try again.')
+                return
             }
-        } catch (error) {
-            console.error('Download failed:', error)
+
+            const blob = new Blob([res.data], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            })
+
+            const url = window.URL.createObjectURL(blob)
+            const link = document.createElement('a')
+            link.href = url
+            link.download = 'template.xlsx'
+            document.body.appendChild(link)
+            link.click()
+
+            link.remove()
+            window.URL.revokeObjectURL(url)
+        } catch {
+            setUploadError('Could not download the template. Please try again.')
         }
     }
 
@@ -965,22 +1101,30 @@ const useUploadDocuments = () => {
         e.preventDefault()
 
         if (!doc.client.id) {
-            notification.error({
-                message: 'Upload Failed',
-                description: 'Please select a client.',
-                placement: 'topRight',
-                duration: 6,
-            })
+            setUploadError('Please select a client.')
+            return
+        }
+
+        // Mirrors the backend's check so this surfaces immediately, not after the full round-trip.
+        if (!doc.client.tin) {
+            setUploadError('Selected client is missing a TIN. Please update the client profile before generating a DAT file.')
             return
         }
 
         if (!selectedMonth) {
-            notification.error({
-                message: 'Upload Failed',
-                description: 'Please select a taxable month.',
-                placement: 'topRight',
-                duration: 6,
-            })
+            setUploadError('Please select a taxable month.')
+            return
+        }
+
+        if (!doc.selectedTable.value) {
+            setUploadError('Please select a document type.')
+            return
+        }
+
+        // Defense in depth: the backend also requires sub_form_type for QAP/SAWT.
+        if (childOptions.length > 0 && !doc.selectedChildTable.value) {
+            const shortLabel = DOC_TYPE_DISPLAY_LABEL[doc.selectedTable.value] ?? doc.selectedTable.value
+            setUploadError(`Please select a ${shortLabel} sub-type.`)
             return
         }
 
@@ -1065,31 +1209,30 @@ const useUploadDocuments = () => {
         //         0
         //     )
         // );
-        useDownloadDatFile.mutate(payload, {
-            onSuccess: ({ data, filename }) => {
-                const url = URL.createObjectURL(data)
+        // Fixed 2s "preparing" window before the request fires, then shows through the request itself.
+        setIsPreparingDownload(true)
+        setTimeout(() => {
+            setIsPreparingDownload(false)
 
-                const link = document.createElement('a')
-                link.href = url
-                link.download = filename
+            useDownloadDatFile.mutate(payload, {
+                onSuccess: ({ data, filename }) => {
+                    const url = URL.createObjectURL(data)
 
-                document.body.appendChild(link)
-                link.click()
-                document.body.removeChild(link)
+                    const link = document.createElement('a')
+                    link.href = url
+                    link.download = filename
 
-                URL.revokeObjectURL(url)
-            },
-            onError: (error) => {
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
 
-                notification.error({
-                    message: 'Upload Failed',
-                    description: error.errors.message,
-                    placement: 'topRight',
-                    duration: 6,
-                })
-                // or message.error(error.errors.message) if using Ant Design
-            },
-        })
+                    URL.revokeObjectURL(url)
+                },
+                onError: (error) => {
+                    setUploadError(extractApiErrorMessage(error))
+                },
+            })
+        }, 2000)
     }
 
     const handleCancel = () => {
@@ -1099,6 +1242,7 @@ const useUploadDocuments = () => {
         setDeletedRowIds([])
         setSelectedRowKeys([])
         setSelectedMonth(null)
+        setFileSizeError(null)
 
         setDoc(prev => ({
             ...prev,
@@ -1149,11 +1293,24 @@ const useUploadDocuments = () => {
 
             if (!data) return
 
-            const workbook = XLSX.read(data, {
-                type: 'array',
-            })
+            try {
+                const workbook = XLSX.read(data, {
+                    type: 'array',
+                })
 
-            parseWorkbook(workbook)
+                parseWorkbook(workbook)
+            } catch {
+                // Unparseable file (renamed/corrupted) — clear stale data instead of looking stuck.
+                setRows([])
+                setAllRows([])
+                setUploadError('This file could not be read. Please make sure it’s a valid Excel file (.xlsx or .xls).')
+            }
+        }
+
+        reader.onerror = () => {
+            setRows([])
+            setAllRows([])
+            setUploadError('This file could not be read. Please make sure it’s a valid Excel file (.xlsx or .xls).')
         }
 
         reader.readAsArrayBuffer(file)
@@ -1172,6 +1329,9 @@ const useUploadDocuments = () => {
         user,
         file,
         status,
+        fileSizeError,
+        isPreparingDownload,
+        uploadError,
         width_,
         options,
         clientArr,
@@ -1188,6 +1348,9 @@ const useUploadDocuments = () => {
 
         setRows,
         setSelectedMonth,
+        setDeletedRowIds,
+        setSelectedRowKeys,
+        setUploadError,
         setDisplayClients,
         setDisplayDocsTbl,
         setDisplayChildDocsTbl,
@@ -1200,6 +1363,7 @@ const useUploadDocuments = () => {
         handleCancel,
         handleDAT_Upload,
         handleFileChange,
+        handleRemoveFile,
         handleSelectTable,
         handleSelectClient,
         handleDeleteSelected,

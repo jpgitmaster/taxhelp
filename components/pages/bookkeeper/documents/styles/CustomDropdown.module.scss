@@ -18,7 +18,7 @@
     background-color: $white;
     @apply px-2.5 py-2 text-[13px] w-full rounded-[10px] clear-both float-left h-9.5 cursor-pointer outline-0;
     &.err{
-      border-color: $red;
+      border: $fieldErrorBorder;
     }
     .arrow, .erase{
       @apply float-right m-2;
@@ -56,7 +56,7 @@
         }
       }
       input[type=text]{
-        border: 1px solid $gray;
+        border: 1px solid $gray !important;
       }
     }
     ul {
@@ -107,7 +107,7 @@
         @apply relative mb-1.25;
         &.catErr{
           input[type=text]{
-            border-color: $red;
+            border: $fieldErrorBorder;
           }
         }
         .selectedColor{

@@ -6,7 +6,7 @@
     @apply relative;
     textarea, select, input[type=text], input[type=email], input[type=password], input[type=file]
     {
-      border: 1px solid rgba($red, .6);
+      border: $fieldErrorBorder;
     }
     .errmsg{
       @apply text-[10px] absolute bottom-3.5 right-0;

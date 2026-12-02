@@ -78,9 +78,17 @@ const useSalesManual = () => {
     useEffect(() => {
         if (typeof window === 'undefined') return
 
-        const updateTableWidth = () => setTableWidth(window.innerWidth - 240)
+        const main = document.querySelector('main')
+        if (!main) return
+
+        const updateTableWidth = () => {
+            const rect = main.getBoundingClientRect()
+            setTableWidth(Math.max(0, Math.floor(rect.width) - 40))
+        }
+
         updateTableWidth()
-        window.addEventListener('resize', updateTableWidth)
+        const observer = new ResizeObserver(updateTableWidth)
+        observer.observe(main)
 
         const stored = sessionStorage.getItem('successMessage')
         if (stored) {
@@ -88,7 +96,7 @@ const useSalesManual = () => {
             sessionStorage.removeItem('successMessage')
         }
 
-        return () => window.removeEventListener('resize', updateTableWidth)
+        return () => observer.disconnect()
     }, [])
 
     const handleSearch = (e: ChangeEvent<HTMLInputElement>) => {

@@ -1,13 +1,24 @@
-import { notification } from 'antd'
 import dayjs, { Dayjs } from 'dayjs';
 import useQuerySchedules from './api/queries';
 import { EventClickArg } from '@fullcalendar/core';
+import { DateClickArg } from '@fullcalendar/interaction';
 import { ScheduleErr, ScheduleObj } from './types';
 import useMutationSchedules from './api/mutations';
 import useQueryClients from '../clients/api/queries';
 import useGlobal from '@/controllers/global/useGlobal';
 import useQueryUsers from '@/controllers/users/api/queries';
 import ValidatorV3 from '@/components/reusables/validation/ValidatorV3'
+
+// Rounds up to the next half-hour from now, for a fresh "Add Schedule" default.
+const getDefaultTimeRange = (): [Dayjs, Dayjs] => {
+    const now = dayjs()
+    // Include seconds so e.g. 10:00:45 rounds to 10:30, not 10:00 (already past).
+    const totalSecondsPastHour = now.minute() * 60 + now.second()
+    const roundedUpMinutes = Math.ceil(totalSecondsPastHour / (30 * 60)) * 30
+    const start = now.minute(0).second(0).millisecond(0).add(roundedUpMinutes, 'minute')
+    return [start, start.add(1, 'hour')]
+}
+
 type EventLike = {
     id: number | null
     title: string;
@@ -28,6 +39,9 @@ type EventExtendedProps = {
     categoryId?: number;
     categoryName?: string;
     categoryColor?: string;
+    // Full ISO datetimes, kept separate from the date-only start/end used for calendar rendering.
+    timeFrom?: string;
+    timeTo?: string;
 };
 import { useState, useEffect, ChangeEvent, SyntheticEvent } from "react";
 
@@ -77,6 +91,8 @@ const useDashboard = () => {
     } = useQueryUsers()
     const { data: user } = getUser()
     const [mounted, setMounted] = useState(false)
+    const [successTitle, setSuccessTitle] = useState('')
+    const [toastType, setToastType] = useState<'success' | 'error'>('success')
     const [isEditMode, setIsEditMode] = useState(false)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [calendarHeight, setCalendarHeight] = useState(500)
@@ -139,8 +155,9 @@ const useDashboard = () => {
             title: schedule.title,
             client_id: schedule.client_id,
             client: schedule.client,
+            // FullCalendar's all-day `end` is exclusive; schedule_date_to is inclusive, so +1 day here.
             start: dayjs(schedule.schedule_date_from).format('YYYY-MM-DD'),
-            end: dayjs(schedule.schedule_date_to).format('YYYY-MM-DD'),
+            end: dayjs(schedule.schedule_date_to).add(1, 'day').format('YYYY-MM-DD'),
             backgroundColor: schedule.category?.color,
             borderColor: schedule.category?.color,
             extendedProps: {
@@ -148,13 +165,24 @@ const useDashboard = () => {
                 description: schedule.description,
                 categoryId: schedule.category?.id,
                 categoryName: schedule.category?.name,
-                categoryColor: schedule.category?.color
+                categoryColor: schedule.category?.color,
+                timeFrom: schedule.schedule_date_from,
+                timeTo: schedule.schedule_date_to,
             }
         })) || [];
+    // `events` feeds the calendar grid and includes past schedules; the sidebar needs future-only.
+    const now = dayjs()
+    const upcomingEvents = events
+        .filter((event: { extendedProps: { timeTo?: string } }) => dayjs(event.extendedProps.timeTo).isAfter(now))
+        .sort((a: { extendedProps: { timeFrom?: string } }, b: { extendedProps: { timeFrom?: string } }) =>
+            dayjs(a.extendedProps.timeFrom).valueOf() - dayjs(b.extendedProps.timeFrom).valueOf()
+        )
     const fieldValidations = {
         title: { usename: 'Title', required: true },
         schedule: { usename: 'Schedule', required: true },
         category: { usename: 'Category', required: true },
+        timeFrom: { usename: 'Start Time', required: true },
+        timeTo: { usename: 'End Time', required: true },
     }
     const { data: dataClients, isLoading: isLoadingClients, isFetching: isFetchingClients } = getClients(    
         clientFilter.currentPage,
@@ -176,6 +204,8 @@ const useDashboard = () => {
                     ...dashboard,
                     scheduleObj: initScheduleObj
                 })
+                setSuccessTitle('Schedule deleted')
+                setToastType('success')
                 setStatus(prev => ({
                     ...prev,
                     loader: false,
@@ -197,15 +227,12 @@ const useDashboard = () => {
                     },
                 })
                 handleCloseModal()
-
-                // auto-clear after 5s
-                setTimeout(() => {
-                    setStatus(prev => ({
-                        ...prev,
-                        message: ''
-                    }))
-                }, 5000)
-            }
+            },
+            onError: () => {
+                setSuccessTitle('Something went wrong')
+                setToastType('error')
+                setStatus(prev => ({ ...prev, loader: false, message: 'Could not delete this schedule. Please try again.' }))
+            },
         })
     }
 
@@ -223,6 +250,14 @@ const useDashboard = () => {
                     ? [start, (end ?? start).subtract(1, 'day')]
                     : null,
                 description: event.extendedProps?.description || '',
+                timeFrom: event.extendedProps?.timeFrom ? dayjs(event.extendedProps.timeFrom) : null,
+                timeTo: event.extendedProps?.timeTo ? dayjs(event.extendedProps.timeTo) : null,
+                // Needed for the validator, not just doc.selectedCategory (display only).
+                category: {
+                    id: event.extendedProps?.categoryId ?? null,
+                    name: event.extendedProps?.categoryName ?? '',
+                    color: event.extendedProps?.categoryColor ?? event.backgroundColor ?? ''
+                },
             }
         }));
 
@@ -233,7 +268,7 @@ const useDashboard = () => {
                 name: event.extendedProps?.categoryName ?? '',
                 color: event.extendedProps?.categoryColor ?? event.backgroundColor ?? ''
             },
-            client: event.extendedProps?.client || { // 👈 SET CLIENT HERE
+            client: event.extendedProps?.client || {
                 id: null,
                 last_name: '',
                 first_name: '',
@@ -246,6 +281,20 @@ const useDashboard = () => {
     };
     
     const handleOpenModal = () => {
+        // Only a fresh "+ Create Schedule" gets a default time + idempotency key.
+        setDashboard(prev => {
+            if (prev.scheduleObj.id || prev.scheduleObj.timeFrom) return prev
+            const [timeFrom, timeTo] = getDefaultTimeRange()
+            return {
+                ...prev,
+                scheduleObj: {
+                    ...prev.scheduleObj,
+                    timeFrom,
+                    timeTo,
+                    idempotency_key: crypto.randomUUID(),
+                }
+            }
+        })
         setIsModalOpen(true);
     }
     const handleCloseModal = () => {
@@ -309,9 +358,6 @@ const useDashboard = () => {
     }
 
     const handleToggle = (dropdown: string) => {
-        if(dropdown === 'clients'){
-            setDisplayClients(prevState => !prevState)
-        }
         if(dropdown === 'categories'){
             setDisplayCategory(prevState => !prevState)
         }
@@ -355,6 +401,30 @@ const useDashboard = () => {
         handleRemoveErr(dashboard.scheduleErr, 'schedule')
     }
 
+    const handleTimeFrom = (time: Dayjs | null) => {
+        setDashboard(prev => ({
+            ...prev,
+            scheduleObj: {
+                ...prev.scheduleObj,
+                timeFrom: time
+            }
+        }))
+
+        handleRemoveErr(dashboard.scheduleErr, 'timeFrom')
+    }
+
+    const handleTimeTo = (time: Dayjs | null) => {
+        setDashboard(prev => ({
+            ...prev,
+            scheduleObj: {
+                ...prev.scheduleObj,
+                timeTo: time
+            }
+        }))
+
+        handleRemoveErr(dashboard.scheduleErr, 'timeTo')
+    }
+
     const handleEventClick = (clickInfo: EventClickArg) => {
         const event = clickInfo.event;
         const props = event.extendedProps as EventExtendedProps;
@@ -371,10 +441,18 @@ const useDashboard = () => {
                 schedule: start
                     ? [
                         dayjs(start),
-                        dayjs(end ?? start).subtract(1, 'day') // 🔥 fix here
+                        dayjs(end ?? start).subtract(1, 'day')
                     ]
                     : null,
                 description: props.description || '',
+                timeFrom: props.timeFrom ? dayjs(props.timeFrom) : null,
+                timeTo: props.timeTo ? dayjs(props.timeTo) : null,
+                // Needed for the validator, not just doc.selectedCategory (display only).
+                category: {
+                    id: props.categoryId ?? null,
+                    name: props.categoryName ?? '',
+                    color: props.categoryColor ?? '',
+                },
             }
         });
 
@@ -397,6 +475,27 @@ const useDashboard = () => {
         handleOpenModal();
     };
 
+    // Clicking a blank date on the calendar opens a fresh "Add Schedule"
+    // pre-filled with that date, instead of requiring the sidebar button.
+    const handleDateClick = (info: DateClickArg) => {
+        const clicked = dayjs(info.dateStr)
+        // "Round up from now" only makes sense for today; other dates default to 9–10am.
+        const [timeFrom, timeTo] = clicked.isSame(dayjs(), 'day')
+            ? getDefaultTimeRange()
+            : [clicked.hour(9).minute(0).second(0), clicked.hour(10).minute(0).second(0)]
+        setDashboard(prev => ({
+            ...prev,
+            scheduleObj: {
+                ...initScheduleObj,
+                schedule: [clicked, clicked],
+                timeFrom,
+                timeTo,
+                idempotency_key: crypto.randomUUID(),
+            }
+        }))
+        setIsModalOpen(true)
+    }
+
     const handleSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
         e.preventDefault()
         setStatus({...status, loader: true})
@@ -406,7 +505,9 @@ const useDashboard = () => {
         } = ValidatorV3(fieldValidations, {
             ...dashboard.scheduleObj,
             category: dashboard.scheduleObj?.category?.name ? dashboard.scheduleObj.category.name : '',
-            schedule: dashboard.scheduleObj?.schedule ? String(dashboard.scheduleObj) : '',
+            schedule: dashboard.scheduleObj?.schedule ? String(dashboard.scheduleObj.schedule) : '',
+            timeFrom: dashboard.scheduleObj?.timeFrom ? dashboard.scheduleObj.timeFrom.format('HH:mm') : '',
+            timeTo: dashboard.scheduleObj?.timeTo ? dashboard.scheduleObj.timeTo.format('HH:mm') : '',
         })
         if (validation_has_error) {
             const timer = setTimeout(() => {
@@ -422,6 +523,8 @@ const useDashboard = () => {
         if(dashboard.scheduleObj.id){
             updateSchedule.mutate(dashboard.scheduleObj, {
                 onSuccess: () => {
+                    setSuccessTitle('Schedule updated')
+                    setToastType('success')
                     setStatus(prev => ({
                         ...prev,
                         loader: false,
@@ -448,27 +551,18 @@ const useDashboard = () => {
                         },
                     })
                     handleCloseModal()
-                    setTimeout(() => {
-                        setStatus(prev => ({
-                            ...prev,
-                            message: ''
-                        }))
-                    }, 5000)
                 },
                 onError: (error) => {
-                    notification.error({
-                        message: 'Schedule Creation Failed',
-                        description: error.errors?.message,
-                        placement: 'topRight',
-                        duration: 6,
-                    })
-                    setStatus({...status, loader: false})
-                    // or message.error(error.errors.message) if using Ant Design
+                    setSuccessTitle('Something went wrong')
+                    setToastType('error')
+                    setStatus(prev => ({ ...prev, loader: false, message: error.errors?.message || 'Could not update this schedule. Please try again.' }))
                 },
             })
         }else{
             createSchedule.mutate(dashboard.scheduleObj, {
                 onSuccess: () => {
+                    setSuccessTitle('Schedule created')
+                    setToastType('success')
                     setStatus(prev => ({
                         ...prev,
                         loader: false,
@@ -494,22 +588,11 @@ const useDashboard = () => {
                         },
                     })
                     handleCloseModal()
-                    setTimeout(() => {
-                        setStatus(prev => ({
-                            ...prev,
-                            message: ''
-                        }))
-                    }, 5000)
                 },
                 onError: (error) => {
-                    notification.error({
-                        message: 'Schedule Creation Failed',
-                        description: error.errors?.message,
-                        placement: 'topRight',
-                        duration: 6,
-                    })
-                    setStatus({...status, loader: false})
-                    // or message.error(error.errors.message) if using Ant Design
+                    setSuccessTitle('Something went wrong')
+                    setToastType('error')
+                    setStatus(prev => ({ ...prev, loader: false, message: error.errors?.message || 'Could not create this schedule. Please try again.' }))
                 },
             })
         }
@@ -526,20 +609,30 @@ const useDashboard = () => {
         window.addEventListener('resize', handleResize);
 
         return () => window.removeEventListener('resize', handleResize);
-        
+
     }, []);
+
+    const clearSuccessMessage = () => {
+        setSuccessTitle('')
+        setToastType('success')
+        setStatus(prev => ({ ...prev, message: '' }))
+    }
+
     return {
         // STATES
         doc,
         user,
         review,
         events,
+        upcomingEvents,
         status,
         mounted,
         dashboard,
         clientArr,
         isEditMode,
         isModalOpen,
+        successTitle,
+        toastType,
         selectedReport,
         displayClients,
         calendarHeight,
@@ -559,9 +652,11 @@ const useDashboard = () => {
         setDisplayClients,
         setDisplayCategory,
         setIsReportModalOpen,
-        
+
         // HANDLES
         handleDate,
+        handleTimeFrom,
+        handleTimeTo,
         handleBlur,
         handleToggle,
         handleSubmit,
@@ -571,11 +666,13 @@ const useDashboard = () => {
         handleOpenModal,
         handleOpenReport,
         handleCloseModal,
+        handleDateClick,
         handleEventClick,
         handleReviewChange,
         handleDeleteRecord,
         handleSelectClient,
         handleSelectCategory,
+        clearSuccessMessage,
     }
 }
 

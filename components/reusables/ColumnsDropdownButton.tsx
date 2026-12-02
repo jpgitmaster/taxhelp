@@ -33,6 +33,8 @@ const ColumnsDropdownButton = ({ options, selectedKeys, onToggle }: PropsDefinit
       trigger={['click']}
       open={open}
       onOpenChange={setOpen}
+      // Scopes the z-index override to this dropdown's own AntD portal wrapper (see FilterPopoverButton).
+      rootClassName={scss.dropdownRoot}
       popupRender={() => (
         <div className={scss.panel} onClick={e => e.stopPropagation()}>
           <Input

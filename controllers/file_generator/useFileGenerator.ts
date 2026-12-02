@@ -1,4 +1,5 @@
 import { Dayjs } from 'dayjs';
+import { useRouter } from 'next/router';
 import { Record_Obj } from './types';
 import useQueryFileGenerates from './api/queries';
 import useQueryClients from '../clients/api/queries';
@@ -16,6 +17,7 @@ const fileConfig: Record<string, { mime: string; ext: string }> = {
     },
 }
 const useFileGenerator = () => {
+    const router = useRouter()
     const {
         filter: clientFilter,
         setFilter: clientSetFilter,
@@ -245,6 +247,19 @@ const useFileGenerator = () => {
         option => option.value === doc.selectedTable.value
     )
     const childOptions = selectedParent?.children || []
+
+    // Deep-link support: sidebar shortcuts navigate here with ?type=<value> to pre-select a report.
+    useEffect(() => {
+        if (!router.isReady) return
+        const type = router.query.type
+        if (typeof type !== 'string' || doc.selectedTable.value) return
+
+        const match = datFileOptions.find(option => option.value === type)
+        if (match) {
+            handleSelectTable({ value: match.value, label: match.label })
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router.isReady, router.query.type])
     
     const { data: dataClients, isLoading: isLoadingClients, isFetching: isFetchingClients } = getClients(    
         clientFilter.currentPage,

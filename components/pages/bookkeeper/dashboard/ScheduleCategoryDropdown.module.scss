@@ -1,0 +1,188 @@
+@use '@/styles/colors' as *;
+
+@reference 'tailwindcss';
+
+// Dedicated styles for the schedule-category dropdown's panel redesign.
+// The trigger input and the panel shell still use the shared
+// CustomDropdown.module.scss classes (deliberately untouched — 7 other
+// dropdowns depend on that file); everything in here is additive and scoped
+// to this component only.
+
+// The shared .dropdownInput is h-9.5 (38px) — bump to the same 40px used by
+// every other field in this form. !important: same reason as .panel below,
+// the two module files have equal specificity and uncertain load order.
+.triggerBox{
+    height: 40px !important;
+}
+
+// trigger value: colored dot + name (or a placeholder when nothing picked)
+.triggerValue{
+    @apply flex flex-row items-center text-[12px] mt-0.5;
+}
+.dot{
+    @apply inline-block h-2.5 w-2.5 rounded-full mr-1.5 shrink-0;
+}
+
+// .panel sits on the same element as the shared .dropwdownList, which caps
+// the panel at max-h-55 with hidden overflow — that clips the redesigned
+// create/edit form, so relax it for this dropdown only (!important because
+// the two module files have equal specificity and uncertain order).
+.panel{
+    max-height: 350px !important;
+    overflow-y: auto !important;
+    padding: 10px 8px 12px !important;
+    margin-top: -5px;
+
+    // ---- list mode ----
+    .panelHead{
+        @apply flex items-center justify-between px-1 mt-2 mb-1;
+
+        .panelTitle{
+            color: $darkgray;
+            @apply text-[10px] font-semibold uppercase tracking-wide;
+        }
+        .usage{
+            color: $darkgray;
+            @apply text-[10px];
+        }
+    }
+    // ul.catList nested under .panel so these rules outweigh the shared
+    // `.dropwdownList ul (li)` element rules without touching that file
+    ul.catList{
+        height: auto;
+        @apply list-none p-0 m-0 max-h-35 overflow-y-auto;
+
+        li{
+            @apply flex flex-row items-center px-2 py-1.5 text-[12px] rounded-md cursor-pointer;
+
+            &:hover{
+                background-color: rgba($blue, .06);
+
+                .editBtn{
+                    @apply opacity-100;
+                }
+            }
+            .catName{
+                @apply truncate;
+            }
+            .editBtn{
+                @apply ml-auto w-4 h-4 shrink-0 cursor-pointer opacity-40 transition-opacity;
+                filter: invert(27%) sepia(25%) saturate(6814%) hue-rotate(185deg) brightness(98%) contrast(101%);
+            }
+        }
+    }
+    .emptyState{
+        @apply text-center py-6 px-2;
+
+        strong{
+            color: $lightBlack;
+            @apply block text-[12px] font-semibold mb-1;
+        }
+        span{
+            color: $darkgray;
+            @apply text-[11px];
+        }
+    }
+    .panelFoot{
+        border-top: 1px solid $lightGray2;
+        @apply mt-2 pt-2 px-1;
+
+        .addBtn{
+            color: $blue;
+            border: 1px dashed rgba($blue, .5);
+            @apply w-full text-[11px] font-semibold py-1.5 rounded-md cursor-pointer text-center transition-colors;
+
+            &:hover{
+                background-color: rgba($blue, .06);
+                border-style: solid;
+            }
+        }
+        .limitNote{
+            background-color: $lightGray;
+            color: $darkgray;
+            @apply text-[10.5px] leading-snug rounded-md p-2 m-0 text-center;
+        }
+    }
+
+    // ---- create / edit mode ----
+    .catForm{
+        @apply pt-1 px-1 relative;
+
+        .formHead{
+            color: $lightBlack;
+            @apply text-[10px] font-semibold uppercase tracking-wide mb-2;
+        }
+        .nameInput{
+            border: 1px solid $gray;
+            background-color: $white;
+            @apply w-full text-[12px] px-2.5 py-1.5 rounded-md outline-0;
+
+            &:focus{
+                border-color: $blue;
+            }
+            &.hasErr{
+                border: $fieldErrorBorder;
+            }
+        }
+        .formErr{
+            color: $red;
+            @apply block text-[10px] text-right mt-0.5 mb-1;
+        }
+        // preview pill + preset swatches + custom-color swatch, all in one
+        // wrapping row (instead of the preview sitting on its own line above
+        // a separate "Color" section)
+        .colorRow{
+            @apply flex flex-row flex-wrap items-center gap-2;
+        }
+        // live preview of the category pill as the user types / picks a color
+        .previewPill{
+            border: 1px solid $lightGray2;
+            background-color: $lightGray;
+            @apply inline-flex items-center max-w-full px-2.5 py-1 rounded-full text-[11px] shrink-0;
+
+            .previewName{
+                @apply truncate;
+
+                &.ghost{
+                    color: rgba($lightBlack, .45);
+                }
+            }
+        }
+        // last swatch in the row — a native color input disguised as a round
+        // swatch, so the user isn't limited to the 18 CirclePicker presets
+        .customColorSwatch{
+            border: 1px solid $lightGray2;
+            background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+            @apply inline-flex w-[15px] h-[15px] rounded-full cursor-pointer shrink-0 overflow-hidden relative;
+
+            input[type='color']{
+                @apply absolute -top-1 -left-1 w-[150%] h-[150%] p-0 border-0 cursor-pointer opacity-0;
+            }
+        }
+        .formFoot{
+            @apply flex flex-row gap-2 mt-3;
+
+            button{
+                @apply flex-1 text-[11px] font-semibold py-1.5 rounded-md cursor-pointer transition-colors;
+            }
+            .cancelBtn{
+                color: $darkgray;
+                border: 1px solid $lightGray2;
+                background-color: $white;
+
+                &:hover{
+                    background-color: $lightGray;
+                }
+            }
+            .saveBtn{
+                color: $white;
+                background-color: $btnBlue;
+                border: 1px solid $btnBlue;
+
+                &:hover{
+                    background-color: $btnBlueHover;
+                }
+            }
+        }
+    }
+}

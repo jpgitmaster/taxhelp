@@ -8,27 +8,33 @@
 
 .action {
   :global(a), button {
-    background-color: $blue;
-    border: 1px solid $border_blue;
+    background-color: $btnBlue;
+    border: 1px solid $btnBlue;
     color: $white;
     text-decoration: none;
-    @apply inline-flex items-center rounded-[10px] text-[12px] uppercase font-semibold cursor-pointer px-4 py-2 transition-colors;
+    @apply inline-flex items-center h-10 rounded-[10px] text-[12px] uppercase font-semibold cursor-pointer px-4 transition-colors;
 
     &:hover {
-      background-color: $darkBlue;
+      background-color: $btnBlueHover;
     }
   }
 }
 
 .right {
+  // margin-left: auto keeps this hugging the right edge even when `action`
+  // is omitted (e.g. Audit Trail has no left-side button) — with only one
+  // child, `.toolbar`'s `justify-between` alone would otherwise leave it at
+  // the start (left) instead of the end.
+  margin-left: auto;
   @apply flex flex-row items-center gap-3 flex-wrap justify-end;
 }
 
 .searchForm {
-  @apply flex flex-row w-95 h-9;
+  @apply flex flex-row w-95 h-10;
 
   input[type=text] {
     color: $lightBlack;
+    background-color: $white;
     border: 1px solid $gray;
     border-right: 0;
     @apply px-3 text-[13px] outline-none rounded-l-[10px] w-full h-full;
@@ -39,14 +45,14 @@
   }
 
   button {
-    background-color: $blue;
-    border: 1px solid $border_blue;
+    background-color: $btnBlue;
+    border: 1px solid $btnBlue;
     color: $white;
     letter-spacing: .5px;
     @apply rounded-r-[10px] text-[12px] uppercase font-semibold cursor-pointer px-4 transition-colors h-full;
 
     &:hover {
-      background-color: $darkBlue;
+      background-color: $btnBlueHover;
     }
   }
 }

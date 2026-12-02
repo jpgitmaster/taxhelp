@@ -1,0 +1,159 @@
+@use '@/styles/colors' as *;
+
+// Single source of truth for AntD <Table> styling shared across every page/
+// component that renders one. Previously each consumer (ColumnFilterTable,
+// DatFile, Documents, Dashboard, Receipts, …) re-implemented this block
+// independently, which is how the header color, fixed-column background,
+// and measure-row-collapse rules kept silently drifting out of sync between
+// pages. Import with `@use '@/styles/antTable' as antTable;` and apply via
+// `@include antTable.base;` inside the wrapper rule around your <Table>.
+@mixin base {
+  :global(.ant-table-thead > tr > th) {
+    background: #f2f7ff !important;
+    border-bottom: 1.5px solid rgba($btnBlue, .3) !important;
+    color: $btnBlue;
+    white-space: nowrap;
+    @apply text-[13px] font-bold py-3! px-4!;
+
+    &::before {
+      display: none !important;
+    }
+  }
+
+  :global(.ant-table-column-sorters) {
+    position: relative;
+    display: block !important;
+    padding-right: 16px !important;
+    @apply py-0!;
+  }
+  :global(.ant-table-column-sorters .ant-table-column-title) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :global(.ant-table-column-sorter) {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    color: rgba($btnBlue, .55);
+  }
+  :global(.ant-table-column-sorter-up.active),
+  :global(.ant-table-column-sorter-down.active) {
+    color: $btnBlue !important;
+  }
+
+  // Cell content must truncate at its own column boundary. Without this, a
+  // long value (e.g. a registered name) overflows past its cell's width and
+  // visually spills on top of the neighboring column's text instead of
+  // wrapping or clipping — most noticeable where a fixed/frozen column sits
+  // right next to it, since the overflowing text renders underneath the
+  // fixed column's own content at the same position.
+  :global(.ant-table-tbody > tr > td) {
+    border-bottom: 1px solid rgba($gray, .5) !important;
+    color: $lightBlack;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @apply text-[13px] py-2.5! px-4!;
+  }
+  :global(.ant-table-tbody > tr:last-child > td) {
+    border-bottom: none !important;
+  }
+  :global(.ant-table-tbody > tr:hover > td) {
+    background-color: $white !important;
+  }
+
+  // AntD renders an invisible "measure" row (used to compute column widths)
+  // between the header and the first real row. Left uncollapsed, it shows
+  // up as a visible blank gap with its own border, especially once the
+  // table has a fixed/scrollable header.
+  :global(tr.ant-table-measure-row td) {
+    padding: 0 !important;
+    height: 0 !important;
+    border: none !important;
+  }
+
+  // Fixed/frozen columns render on their own background layer (so they
+  // stay opaque while the rest of the row scrolls underneath them) — these
+  // must be set explicitly or that layer stays plain white, making frozen
+  // header/body cells look like a different color from the rest of the row.
+  // The fixed-column header is intentionally a shade darker than the regular
+  // header (#eaf2ff vs #f2f7ff) to read as "pinned", matching the body's own
+  // fixed-column treatment — keep both tones in sync across every table.
+  :global(.ant-table-thead .ant-table-cell-fix-left),
+  :global(.ant-table-thead .ant-table-cell-fix-right),
+  :global(.ant-table-thead .ant-table-cell-fix-start),
+  :global(.ant-table-thead .ant-table-cell-fix-end) {
+    background-color: #eaf2ff !important;
+  }
+  :global(.ant-table-tbody .ant-table-cell-fix-left),
+  :global(.ant-table-tbody .ant-table-cell-fix-right),
+  :global(.ant-table-tbody .ant-table-cell-fix-start),
+  :global(.ant-table-tbody .ant-table-cell-fix-end) {
+    background-color: $white !important;
+  }
+  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-left),
+  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-right),
+  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-start),
+  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-end) {
+    background-color: $white !important;
+  }
+
+  :global(.ant-table-placeholder .ant-table-cell) {
+    @apply py-40!;
+  }
+
+  // Row-selection checkbox + selected-row styling, used wherever a table
+  // passes `rowSelection` (e.g. DatFile's "Delete Selected" flow). Branded
+  // to match the rest of the table instead of AntD's default blue/gray.
+  //
+  // NOTE: this AntD version moved the checkbox's visible box styling off of
+  // `.ant-checkbox-inner` and onto `.ant-checkbox` itself (`.ant-checkbox` is
+  // the actual square with background/border; `.ant-checkbox-inner` is a
+  // legacy wrapper that no longer carries paint). Targeting
+  // `.ant-checkbox-checked .ant-checkbox-inner` as a descendant selector
+  // matches nothing, which is why these rules silently never applied and the
+  // checkbox fell back to AntD's default (bright) blue.
+  :global(.ant-checkbox) {
+    border-color: rgba($gray, 1.1) !important;
+  }
+  :global(.ant-checkbox-checked) {
+    background-color: $btnBlue !important;
+    border-color: $btnBlue !important;
+  }
+  :global(.ant-checkbox-indeterminate) {
+    background-color: $btnBlue !important;
+    border-color: $btnBlue !important;
+
+    &::after {
+      background-color: $white !important;
+    }
+  }
+  :global(.ant-checkbox:not(.ant-checkbox-disabled):hover),
+  :global(.ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):hover .ant-checkbox) {
+    border-color: $btnBlue !important;
+  }
+  :global(.ant-checkbox-checked:not(.ant-checkbox-disabled):hover) {
+    background-color: $btnBlue !important;
+    border-color: $btnBlue !important;
+  }
+  :global(.ant-checkbox-input:focus-visible + .ant-checkbox) {
+    box-shadow: 0 0 0 2px rgba($btnBlue, .2) !important;
+  }
+
+  :global(.ant-table-tbody > tr.ant-table-row-selected > td) {
+    background-color: rgba($btnBlue, .06) !important;
+  }
+  :global(.ant-table-tbody > tr.ant-table-row-selected:hover > td) {
+    background-color: rgba($btnBlue, .1) !important;
+  }
+  :global(.ant-table-tbody > tr.ant-table-row-selected .ant-table-cell-fix-left),
+  :global(.ant-table-tbody > tr.ant-table-row-selected .ant-table-cell-fix-right) {
+    background-color: rgba($btnBlue, .06) !important;
+  }
+  :global(.ant-table-tbody > tr.ant-table-row-selected:hover .ant-table-cell-fix-left),
+  :global(.ant-table-tbody > tr.ant-table-row-selected:hover .ant-table-cell-fix-right) {
+    background-color: rgba($btnBlue, .1) !important;
+  }
+}

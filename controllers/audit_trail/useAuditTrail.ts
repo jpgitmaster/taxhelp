@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, ChangeEvent, SyntheticEvent } from 'react'
 import useQueryAuditTrail from './api/queries'
 
 const useAuditTrail = () => {
@@ -8,14 +8,23 @@ const useAuditTrail = () => {
         getAuditLogs
     } = useQueryAuditTrail()
 
-    const [searchInput, setSearchInput] = useState('')
+    const [search, setSearch] = useState('')
+    const [appliedSearch, setAppliedSearch] = useState('')
+    const [actionFilter, setActionFilter] = useState('')
+    const [appliedActionFilter, setAppliedActionFilter] = useState('')
+    const [resourceTypeFilter, setResourceTypeFilter] = useState('')
+    const [appliedResourceTypeFilter, setAppliedResourceTypeFilter] = useState('')
+    const [sortBy, setSortBy] = useState<string | null>(null)
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
 
     const { data, isLoading, isFetching } = getAuditLogs(
         filter.currentPage,
         filter.recordsLimit,
-        filter.action,
-        filter.resourceType,
-        filter.search,
+        appliedActionFilter,
+        appliedResourceTypeFilter,
+        appliedSearch,
+        sortBy,
+        sortOrder
     )
 
     const handlePageChange = (current: number) => {
@@ -25,59 +34,77 @@ const useAuditTrail = () => {
         }))
     }
 
-    const handleSearch = () => {
+    const handlePageSizeChange = (pageSize: number) => {
         setFilter((prev) => ({
             ...prev,
-            search: searchInput,
+            recordsLimit: pageSize,
             currentPage: 1
         }))
     }
 
-    const handleActionSelect = (action: string) => {
-        setFilter((prev) => ({
-            ...prev,
-            action,
-            currentPage: 1
-        }))
+    const handleSearch = (e: ChangeEvent<HTMLInputElement>) => {
+        setSearch(e.target.value)
     }
 
-    const handleResourceTypeSelect = (resourceType: string) => {
-        setFilter((prev) => ({
-            ...prev,
-            resourceType,
-            currentPage: 1
-        }))
+    const handleSubmitSearch = (e: SyntheticEvent<HTMLFormElement>) => {
+        e.preventDefault()
+        setFilter((prev) => ({ ...prev, currentPage: 1 }))
+        setAppliedSearch(search)
     }
 
-    const handleResetFilters = () => {
-        setSearchInput('')
-        setFilter({
-            search: '',
-            action: '',
-            resourceType: '',
-            currentPage: 1,
-            recordsLimit: filter.recordsLimit,
-        })
+    const handleActionFilterChange = (value: string) => {
+        setActionFilter(value)
+    }
+
+    const handleResourceTypeFilterChange = (value: string) => {
+        setResourceTypeFilter(value)
+    }
+
+    const handleSortChange = (field: string | null, order: 'asc' | 'desc') => {
+        setSortBy(field)
+        setSortOrder(order)
+        setFilter((prev) => ({ ...prev, currentPage: 1 }))
+    }
+
+    const handleApplyFilters = () => {
+        setFilter((prev) => ({ ...prev, currentPage: 1 }))
+        setAppliedActionFilter(actionFilter)
+        setAppliedResourceTypeFilter(resourceTypeFilter)
+    }
+
+    const handleClearFilters = () => {
+        setFilter((prev) => ({ ...prev, currentPage: 1 }))
+        setActionFilter('')
+        setAppliedActionFilter('')
+        setResourceTypeFilter('')
+        setAppliedResourceTypeFilter('')
     }
 
     return {
         // STATES
         data,
         filter,
-        searchInput,
-
-        // SET STATES
-        setSearchInput,
+        search,
+        actionFilter,
+        appliedActionFilter,
+        resourceTypeFilter,
+        appliedResourceTypeFilter,
+        sortBy,
+        sortOrder,
 
         loader: isLoading || isFetching,
 
         // HANDLES
-        handlePageChange,
         handleSearch,
-        handleActionSelect,
-        handleResourceTypeSelect,
-        handleResetFilters
+        handleSubmitSearch,
+        handlePageChange,
+        handlePageSizeChange,
+        handleActionFilterChange,
+        handleResourceTypeFilterChange,
+        handleSortChange,
+        handleApplyFilters,
+        handleClearFilters,
     }
 }
 
-export default useAuditTrail;
+export default useAuditTrail

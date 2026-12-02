@@ -10,6 +10,8 @@ interface PropsDefinition {
   className?: string | string[]
   scss: { [key: string]: string }
   cardClassName?: string | string[]
+  // Landing-style label (no colon, no nbsp placeholder) instead of the default markup.
+  plainLabel?: boolean
 }
 const CustomContainer = (
     {
@@ -23,6 +25,7 @@ const CustomContainer = (
       disabled,
       className,
       cardClassName,
+      plainLabel,
     }: PropsDefinition
 ) => {
   return (
@@ -36,7 +39,11 @@ const CustomContainer = (
         {
           label &&
           <label htmlFor={labelFor} className={scss.lbl}>
-            {label}: {required ? <span>*</span> : <span>&nbsp; </span>}
+            {
+              plainLabel
+                ? <>{label} {required && <span>*</span>}</>
+                : <>{label}: {required ? <span>*</span> : <span>&nbsp; </span>}</>
+            }
           </label>
         }
         {children}

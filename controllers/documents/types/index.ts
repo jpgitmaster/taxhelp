@@ -69,6 +69,9 @@ type ExcelRow = {
   tax_rate?: number
   tax_amount?: number
   income_payment?: number
+
+  // Set only in the "ALL" view, to tag which sheet/type each merged row came from.
+  documentType?: string
 }
 export type {
     Doc,

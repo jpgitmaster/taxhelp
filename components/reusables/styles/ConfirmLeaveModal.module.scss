@@ -1,0 +1,57 @@
+@use '@/styles/colors' as *;
+@use '@/components/pages/landing/styles/landingFields' as *;
+@reference 'tailwindcss';
+
+.confirmLeaveModal {
+    @apply px-2 pb-2;
+
+    .modelTitle {
+        @apply text-center mt-2;
+
+        strong {
+            color: #071b3b;
+            letter-spacing: -.5px;
+            @apply block text-xl font-extrabold;
+
+            &:after {
+                content: '';
+                background-color: $btnBlue;
+                @apply block w-10 h-1 rounded-full mt-2 mb-5 mx-auto;
+            }
+        }
+
+        p {
+            color: $darkgray;
+            @apply text-sm mb-0 leading-6;
+        }
+    }
+
+    .actions {
+        @apply flex flex-row items-center gap-3 mt-8;
+    }
+
+    .btnblue {
+        @include landingButton;
+        @apply flex-1 w-auto mt-0 py-2.5!;
+    }
+
+    .btnorange {
+        @include landingButton;
+        background-color: $accentOrange;
+        @apply flex-1 w-auto mt-0 py-2.5!;
+
+        &:hover {
+            background-color: $accentOrangeDark;
+        }
+    }
+
+    .btngreen {
+        @include landingButton;
+        background-color: #0e8f17;
+        @apply flex-1 w-auto mt-0 py-2.5!;
+
+        &:hover {
+            background-color: #0b7513;
+        }
+    }
+}

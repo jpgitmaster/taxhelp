@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { Button } from 'antd'
 import scss from './styles/Receipt.module.scss'
 import { SalesTableRow } from '@/controllers/sales/types'
+import formatTinDisplay from '@/components/reusables/formatTin'
 
 interface Props {
   receipt: SalesTableRow
@@ -126,7 +127,7 @@ const ReceiptModal = ({ receipt }: Props) => {
 
           <div>
             <span>TIN:</span>
-            <strong>{receipt.tin || 'N/A'}</strong>
+            <strong>{formatTinDisplay(receipt.tin) || 'N/A'}</strong>
           </div>
 
           <div>

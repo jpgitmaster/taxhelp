@@ -2,6 +2,7 @@
 @use '@/styles/helpers';
 @use '@/styles/reuseable';
 @use '@/styles/colors' as *;
+@use '@/styles/antTable';
 
 @reference 'tailwindcss';
 :global(.ant-popover-container) {
@@ -63,7 +64,14 @@
     }
 }
 .tableRecords{
-  @apply relative;
+  @apply relative w-full max-w-full;
+
+  :global(.ant-table) {
+    max-width: 100%;
+  }
+
+  @include antTable.base;
+
   .activeRow, .activeRow td, .activeRow:hover td{
     background-color: #fbdfdf !important;
   }
@@ -81,9 +89,11 @@
   @apply cursor-pointer;
 }
 .summaryRow{
-  color: $lightBlue;
+  color: $btnBlue;
   @apply font-bold;
   td{
+    border-bottom: none !important;
+    border-top: 1.5px solid rgba($btnBlue, .25) !important;
     @apply px-2.5!;
   }
 }

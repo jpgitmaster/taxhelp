@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import Image from 'next/image'
 import { useState } from 'react'
 import { Dropdown, Popconfirm } from 'antd'
 import scss from './styles/RowActionsMenu.module.scss'
@@ -10,6 +9,7 @@ export interface RowAction {
   onClick?: () => void
   confirm?: { title: string, description: string }
   danger?: boolean
+  success?: boolean
   icon?: string
 }
 
@@ -21,17 +21,13 @@ const RowActionsMenu = ({ actions }: PropsDefinition) => {
   const [open, setOpen] = useState(false)
 
   const renderAction = (action: RowAction) => {
-    const itemClass = scss.item + (action.danger ? ' ' + scss.danger : '')
+    const itemClass = scss.item + (action.danger ? ' ' + scss.danger : '') + (action.success ? ' ' + scss.success : '')
     const inner = (
       <>
         {action.icon && (
-          <Image
-            src={action.icon}
-            alt=""
-            width={14}
-            height={14}
-            unoptimized
+          <span
             className={scss.icon}
+            style={{ WebkitMaskImage: `url(${action.icon})`, maskImage: `url(${action.icon})` }}
           />
         )}
         {action.label}

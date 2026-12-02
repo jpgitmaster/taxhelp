@@ -98,11 +98,11 @@
     @apply w-full text-left rounded-[8px] px-3 py-1.5 text-[13px] font-medium cursor-pointer;
 
     &:hover {
-      background-color: rgba($lightBlue, .08);
+      background-color: rgba($btnBlue, .08);
     }
 
     &.active {
-      background-color: rgba($lightBlue, .12);
+      background-color: rgba($btnBlue, .12);
       color: $blue;
       font-weight: 700;
     }
