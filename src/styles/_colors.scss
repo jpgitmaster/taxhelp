@@ -26,6 +26,16 @@ $activeColor: #00ffe2;
 
 $red: #f00;
 $border_red: #940f0f;
+$maroon: #7a1f1f;
+$maroonDark: #5c1515;
+
+// Single source of truth for "this field has a validation error" — every
+// field-type component (plain inputs, WizardField, ClientsDropdown,
+// SearchDropdown, custom upload boxes, etc.) should use this instead of
+// each hand-rolling its own border-color/width/style, which is how the
+// app ended up with dashed vs solid, 1px vs 1.5px, opaque vs translucent
+// red borders across different components.
+$fieldErrorBorder: 1.5px solid $red;
 $green: #14b11c;
 $border_green: #008207;
 $yellow: #d8c700;
