@@ -4,196 +4,230 @@
 @use '@/styles/colors' as *;
 
 @reference 'tailwindcss';
+
+// Full-bleed: cancel out the layout's .appBody padding so the gradient spans
+// edge-to-edge and sits flush against the top bar — same pattern as the
+// Clients list page.
+.pageGradient {
+    margin: -20px -20px 0 -20px;
+    padding: 0 20px 2rem 20px;
+    position: relative;
+    overflow: hidden;
+    background-color: $white;
+
+    &::before {
+        display: none;
+    }
+}
+
 .heroBanner {
     @apply flex flex-col lg:flex-row
     justify-between items-center
-    rounded-3xl
-    p-6 md:p-8 lg:p-10
-    gap-10
-    text-white;
+    p-6 md:p-8 lg:px-12 lg:py-10
+    gap-8;
 
-    background: linear-gradient(
-        135deg,
-        #0F4C81,
-        #2F80ED,
-        #56CCF2
-    );
+    position: relative;
+    z-index: 1;
+    margin: 0 -20px 24px -20px;
+    color: $lightBlack;
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: -60px;
+        z-index: -1;
+        pointer-events: none;
+        background: linear-gradient(
+            to bottom,
+            rgba(47, 111, 196, .16) 0%,
+            rgba(99, 179, 237, .07) 55%,
+            rgba($white, 0) 85%
+        );
+    }
 
     .left {
         @apply w-full lg:w-3/5
         text-center lg:text-left;
 
-        .badge {
-            @apply bg-white text-blue-700
-            px-4 py-2 rounded-full
-            text-sm font-semibold
-            inline-block;
+        .heroDescription {
+            color: $darkgray;
+            @apply mt-3
+            text-[15px]
+            leading-7
+            max-w-md
+            mx-auto lg:mx-0;
         }
 
-        h1 {
-            @apply mt-5
-            text-3xl md:text-4xl lg:text-5xl
-            font-bold
-            leading-tight;
+        .featureRow {
+            @apply flex flex-wrap lg:flex-nowrap
+            items-center
+            justify-center lg:justify-start
+            gap-x-7 gap-y-4
+            mt-8;
         }
 
-        p {
-            @apply mt-5
-            text-base md:text-lg
-            leading-7 md:leading-8
-            opacity-90;
-        }
-
-        .features {
-            @apply flex flex-col sm:flex-row
-            gap-3 sm:gap-6
-            mt-8
-            text-sm md:text-base
+        .featureItem {
+            @apply flex items-center gap-2.5
+            text-[13.5px]
             font-semibold
-            justify-center lg:justify-start;
+            whitespace-nowrap;
+            color: #0F172A;
+        }
 
-            > span {
-                @apply inline-flex items-start gap-2 text-[14.5px];
-            }
+        .featureDivider {
+            background-color: rgba(15, 23, 42, .1);
+            @apply hidden lg:block w-px h-6;
+        }
 
-            .check {
-                @apply shrink-0 -m-px;
-                filter: invert(62%) sepia(45%) saturate(6153%)
-                    hue-rotate(87deg) brightness(96%) contrast(89%);
+        .featureIcon {
+            background-color: rgba($btnBlue, .08);
+            color: $btnBlue;
+            @apply inline-flex items-center justify-center
+            w-9 h-9
+            rounded-full
+            shrink-0;
+
+            svg {
+                @apply w-[18px] h-[18px];
             }
         }
     }
 
     .right {
-        @apply w-full lg:w-auto;
+        @apply w-full lg:w-auto
+        flex items-center justify-center lg:justify-end;
+
+        .imageStack {
+            @apply relative
+            w-full
+            max-w-sm
+            mb-6 mt-4
+            lg:w-[22rem];
+        }
+
+        .imageAccent {
+            background: linear-gradient(135deg, $btnBlue, rgba(99, 179, 237, .9));
+            position: absolute;
+            inset: 18px -18px -18px 18px;
+            z-index: 0;
+            @apply rounded-[26px];
+        }
+
+        .imageAccentDots {
+            position: absolute;
+            left: -14px;
+            top: -14px;
+            z-index: 0;
+            width: 72px;
+            height: 72px;
+            background-image: radial-gradient(rgba($btnBlue, .35) 1.6px, transparent 1.6px);
+            background-size: 12px 12px;
+        }
 
         .imageContainer {
             @apply relative
             w-full
-            max-w-md
-            mx-auto
-            h-64 md:h-80 lg:w-95 lg:h-70
-            rounded-[20px]
-            overflow-hidden
-            drop-shadow-2xl;
+            h-52 md:h-60 lg:h-60
+            rounded-[24px]
+            overflow-hidden;
+            z-index: 1;
+            border: 5px solid $white;
+            box-shadow: 0 20px 40px rgba(15, 76, 129, .28);
+
+            &::after {
+                content: '';
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(200deg, rgba(31, 95, 168, .2), transparent 55%);
+                pointer-events: none;
+            }
 
             img {
                 @apply w-full h-full object-cover;
             }
         }
 
-        .btngreen {
-            color: $white;
-            background-color: $border_green;
+        .imageChip {
+            background-color: $white;
+            box-shadow: 0 10px 24px rgba(15, 76, 129, .22);
+            position: absolute;
+            left: -20px;
+            bottom: -18px;
+            z-index: 2;
+            @apply inline-flex items-center gap-2
+            px-3.5 py-2.5
+            rounded-[12px]
+            text-[12px]
+            font-bold
+            whitespace-nowrap;
+            color: $lightBlack;
+        }
 
-            @apply block
-            w-full
-            mt-4
-            text-center
-            cursor-pointer
-            py-3
-            px-5
-            rounded-[10px]
-            text-sm
-            font-semibold;
+        .imageChipIcon {
+            background-color: rgba($border_green, .14);
+            color: $border_green;
+            @apply w-5 h-5
+            rounded-full
+            text-[11px]
+            flex items-center justify-center
+            shrink-0;
         }
     }
 }
-.stats{
-    @apply grid grid-cols-2 lg:grid-cols-4 gap-6 my-10;
-}
 
-.statCard{
-    @apply bg-white rounded-3xl shadow-lg p-6 text-center mb-4;
-}
-
-.statCard h2{
-    color: $orange;
-    @apply text-3xl font-bold;
-}
-
-.statCard span{
-    @apply text-gray-500;
-}
-
-.filters{
-    @apply flex flex-col lg:flex-row items-end gap-4 my-6;
-
-    .dropdowns{
-        @apply flex flex-col md:flex-row gap-4 w-full lg:w-auto;
-
-        > div{
-            @apply w-full md:w-60;
-        }
-    }
-    .searchWrapper{
-        @apply flex-1;
-        .searchComponent{
-            @apply w-full lg:w-105 float-right;
-            input[type="text"]{
-                @apply py-2;
-            }
-        }
-    }
-
-    .resetButton{
-        @apply w-auto min-w-32 flex items-center justify-center;
-    }
-}
-
-.tableRecords{
+.tableRecords {
     @apply relative;
 }
 
 .actionBadge {
     @apply inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide;
 
-    &.create{
+    &.create {
         color: $green;
         background-color: rgba($green, .12);
     }
-    &.update{
+    &.update {
         color: $blue;
         background-color: rgba($blue, .12);
     }
-    &.delete{
+    &.delete {
         color: $red;
         background-color: rgba($red, .12);
     }
-    &.login{
+    &.login {
         color: $darkBlue;
         background-color: rgba($lightBlue, .15);
     }
-    &.logout{
+    &.logout {
         color: $darkgray;
         background-color: rgba($darkgray, .15);
     }
-    &.upload{
+    &.upload {
         color: $orange;
         background-color: rgba($orange, .15);
     }
-    &.download{
+    &.download {
         color: $darkGreen;
         background-color: rgba($darkGreen, .15);
     }
 }
 
-.resource{
+.resource {
     color: $lightBlack;
     @apply text-[12.5px] capitalize;
 }
 
-.description{
+.description {
     color: $lightBlack;
     @apply block text-[13px] leading-snug;
     word-break: break-word;
 }
 
 @media (max-width: 768px) {
-  .statCard{
-    @apply mb-0;
-  }
-  .tableRecords{
+  .tableRecords {
     @apply w-full!;
   }
 }
