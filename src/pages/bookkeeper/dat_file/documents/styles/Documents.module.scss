@@ -198,7 +198,7 @@
         border: 0;
     }
     &.err{
-        border-color: $red;
+        border: $fieldErrorBorder;
     }
     &.disabled{
         background-color: $gray;

@@ -4,117 +4,337 @@
 @use '@/styles/colors' as *;
 
 @reference 'tailwindcss';
+
+// Full-bleed: cancel out the layout's .appBody padding so the gradient
+// spans edge-to-edge and sits flush against the top bar/sidebar. This
+// page uses the non-spacious layout, whose top padding is pt-2.5 (10px)
+// vs. the sides' px-5 (20px).
+.pageGradient {
+    margin: -10px -20px 0 -20px;
+    padding: 0 20px 2rem 20px;
+    background-color: $white;
+}
+
 .heroBanner {
     @apply flex flex-col lg:flex-row
-    justify-between items-center
-    rounded-3xl
-    p-6 md:p-8 lg:p-10
-    gap-10
-    text-white;
+    justify-between items-center lg:items-start
+    p-6 md:p-8 lg:px-12 lg:py-10
+    gap-8;
 
-    background: linear-gradient(
-        135deg,
-        #0F4C81,
-        #2F80ED,
-        #56CCF2
-    );
+    position: relative;
+    z-index: 1;
+    margin: 0 -20px 24px -20px;
+    color: $lightBlack;
+
+    // Top-to-bottom blue fade, same family as the Clients page banner,
+    // resolving to white well past the banner's own bottom edge.
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: -60px;
+        z-index: -1;
+        pointer-events: none;
+        background: linear-gradient(
+            to bottom,
+            rgba(47, 111, 196, .16) 0%,
+            rgba(99, 179, 237, .07) 55%,
+            rgba($white, 0) 85%
+        );
+    }
 
     .left {
         @apply w-full lg:w-3/5
         text-center lg:text-left;
 
-        .badge {
-            @apply bg-white text-blue-700
-            px-4 py-2 rounded-full
-            text-sm font-semibold
-            inline-block;
+        .heroDescription {
+            color: $darkgray;
+            @apply mt-3
+            text-[15px]
+            leading-7
+            max-w-md
+            mx-auto lg:mx-0;
         }
 
-        h1 {
-            @apply mt-5
-            text-3xl md:text-4xl lg:text-5xl
-            font-bold
-            leading-tight;
+        .featureRow {
+            @apply flex flex-wrap lg:flex-nowrap
+            items-center
+            justify-center lg:justify-start
+            gap-x-7 gap-y-4
+            mt-8;
         }
 
-        p {
-            @apply mt-5
-            text-base md:text-lg
-            leading-7 md:leading-8
-            opacity-90;
-        }
-
-        .features {
-            @apply flex flex-col sm:flex-row
-            gap-3 sm:gap-6
-            mt-8
-            text-sm md:text-base
+        .featureItem {
+            @apply flex items-center gap-2.5
+            text-[13.5px]
             font-semibold
-            justify-center lg:justify-start;
+            whitespace-nowrap;
+            color: #0F172A;
+        }
 
-            > span {
-                @apply inline-flex items-start gap-2 text-[14.5px];
-            }
+        .featureDivider {
+            background-color: rgba(15, 23, 42, .1);
+            @apply hidden lg:block w-px h-6;
+        }
 
-            .check {
-                @apply shrink-0 -m-px;
-                filter: invert(62%) sepia(45%) saturate(6153%)
-                    hue-rotate(87deg) brightness(96%) contrast(89%);
+        .featureIcon {
+            background-color: rgba($btnBlue, .08);
+            color: $btnBlue;
+            @apply inline-flex items-center justify-center
+            w-9 h-9
+            rounded-full
+            shrink-0;
+
+            svg {
+                @apply w-[18px] h-[18px];
             }
         }
     }
 
     .right {
-        @apply w-full lg:w-auto;
+        @apply w-full lg:w-auto
+        flex flex-col items-center lg:items-end
+        gap-6;
+
+        .imageStack {
+            @apply relative
+            w-full
+            max-w-sm
+            mb-6 mt-4
+            lg:w-[22rem];
+        }
+
+        .imageAccent {
+            background: linear-gradient(135deg, $btnBlue, rgba(99, 179, 237, .9));
+            position: absolute;
+            inset: 18px -18px -18px 18px;
+            z-index: 0;
+            @apply rounded-[26px];
+        }
+
+        .imageAccentDots {
+            position: absolute;
+            left: -14px;
+            top: -14px;
+            z-index: 0;
+            width: 72px;
+            height: 72px;
+            background-image: radial-gradient(rgba($btnBlue, .35) 1.6px, transparent 1.6px);
+            background-size: 12px 12px;
+        }
 
         .imageContainer {
             @apply relative
             w-full
-            max-w-md
-            mx-auto
-            h-64 md:h-80 lg:w-95 lg:h-70
-            rounded-[20px]
-            overflow-hidden
-            drop-shadow-2xl;
+            h-52 md:h-60 lg:h-60
+            rounded-[24px]
+            overflow-hidden;
+            z-index: 1;
+            border: 5px solid $white;
+            box-shadow: 0 20px 40px rgba(15, 76, 129, .28);
+
+            &::after {
+                content: '';
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(200deg, rgba(31, 95, 168, .2), transparent 55%);
+                pointer-events: none;
+            }
 
             img {
                 @apply w-full h-full object-cover;
             }
         }
 
-        .btngreen {
-            color: $white;
-            background-color: $border_green;
+        .imageChip {
+            background-color: $white;
+            box-shadow: 0 10px 24px rgba(15, 76, 129, .22);
+            position: absolute;
+            left: -20px;
+            bottom: -18px;
+            z-index: 2;
+            @apply inline-flex items-center gap-2
+            px-3.5 py-2.5
+            rounded-[12px]
+            text-[12px]
+            font-bold
+            whitespace-nowrap;
+            color: $lightBlack;
+        }
 
-            @apply block
-            w-full
-            mt-4
-            text-center
-            cursor-pointer
-            py-3
+        .imageChipIcon {
+            background-color: rgba($border_green, .14);
+            color: $border_green;
+            @apply w-5 h-5
+            rounded-full
+            text-[11px]
+            flex items-center justify-center
+            shrink-0;
+        }
+
+        .btngreen {
+            background: linear-gradient(135deg, $border_green, rgba(20, 90, 45, 1));
+            color: $white;
+            box-shadow: 0 8px 20px rgba(35, 120, 60, .3);
+
+            @apply inline-flex items-center justify-center
+            h-11
             px-5
             rounded-[10px]
-            text-sm
-            font-semibold;
+            text-[13.5px]
+            font-bold
+            whitespace-nowrap
+            transition-all;
+
+            &:hover {
+                box-shadow: 0 10px 24px rgba(35, 120, 60, .4);
+                transform: translateY(-1.5px);
+            }
         }
     }
 }
 
-.stats{
-    @apply grid grid-cols-4 gap-6 my-10;
+.uploadFieldHeader {
+  @apply flex flex-row items-center justify-between mb-1.5;
+
+  label {
+    color: $lightBlack;
+    @apply text-[11px] uppercase tracking-wide font-semibold flex flex-row items-center gap-1 mb-0;
+
+    em {
+      color: $red;
+      font-style: normal;
+    }
+  }
 }
 
-.statCard{
-    @apply bg-white rounded-3xl shadow-lg p-6 text-center mb-4;
+.downloadTemplateLink {
+  color: $btnBlue;
+  background: none;
+  border: none;
+  @apply text-[13px] font-semibold tracking-normal cursor-pointer px-2 py-1 rounded-[6px] transition-colors
+  inline-flex items-center gap-1.5;
+
+  &:hover {
+    background-color: rgba($btnBlue, .08);
+  }
 }
 
-.statCard h2{
-    color: $orange;
-    @apply text-3xl font-bold;
+.downloadIcon {
+  background-color: $btnBlue;
+  -webkit-mask: url('/svgs/download.svg') no-repeat center / contain;
+  mask: url('/svgs/download.svg') no-repeat center / contain;
+  @apply inline-block w-3.5 h-3.5 shrink-0;
 }
 
-.statCard span{
-    @apply text-gray-500;
+// Scoped override so Step 1's client/upload fields fill the panel card's
+// full width instead of inheriting the old narrow centered layout shared
+// by the other DAT-variant pages that still use .uploader/.customFileUpload
+// as a standalone, page-centered block.
+.stepOneField {
+  .uploader, .customFileUpload, .customFile {
+    @apply w-full max-w-none mx-0 my-0!;
+  }
+
+  // The shared wizard field styles apply `text-transform: uppercase` to any
+  // descendant <label>, which also catches the file-upload's own clickable
+  // <label> wrapper (not just the field title) — reset it back to normal
+  // case for the drop-zone copy.
+  .customFileUpload label {
+    text-transform: none;
+  }
+
+  .customFileUpload {
+    background-color: rgba($btnBlueLight, .04);
+    border: 1.5px dashed rgba($btnBlueLight, .4);
+    @apply h-56!;
+
+    img {
+      filter: invert(32%) sepia(33%) saturate(1878%) hue-rotate(185deg) brightness(92%) contrast(92%);
+    }
+
+    span {
+      color: $darkgray;
+    }
+
+    &:hover {
+      background-color: rgba($btnBlueLight, .08);
+      border-color: $btnBlueLight;
+    }
+
+    // Match the solid red error border used on the Create Client fields —
+    // our dashed base style would otherwise only have its color overridden,
+    // staying dashed instead of reading as a clear validation error.
+    &.err {
+      border: $fieldErrorBorder;
+    }
+
+    // Keep the disabled (no client selected yet) state clearly distinct —
+    // our lighter blue-tinted redesign otherwise barely differs from the
+    // enabled look, which read as "broken" rather than "not yet available".
+    &.disabled {
+      background-color: $lightGray !important;
+      border-color: rgba($gray, .9) !important;
+      opacity: .55 !important;
+
+      img {
+        filter: grayscale(1) opacity(.7);
+      }
+    }
+  }
+
+  .disabledHint {
+    color: $darkgray;
+    @apply text-[12px] mt-1.5 text-left;
+  }
+}
+
+.selectedFileCard {
+  background-color: rgba($green, .06);
+  border: 1.5px solid rgba($border_green, .35);
+  @apply w-full flex flex-row items-center gap-3 px-4 py-3.5 rounded-[14px];
+}
+
+.selectedFileIcon {
+  background-color: rgba($border_green, .12);
+  @apply w-10 h-10 rounded-full flex items-center justify-center shrink-0;
+
+  img {
+    filter: invert(27%) sepia(85%) saturate(1100%) hue-rotate(95deg) brightness(90%) contrast(95%);
+  }
+}
+
+.selectedFileInfo {
+  @apply flex flex-col flex-1 min-w-0;
+
+  strong {
+    color: $lightBlack;
+    @apply text-[13.5px] font-semibold truncate;
+  }
+
+  span {
+    color: $border_green;
+    @apply text-[12px] mt-0.5;
+  }
+}
+
+.removeFileBtn {
+  color: $red;
+  background: none;
+  border: 1px solid rgba($red, .4);
+  @apply text-[12px] font-semibold uppercase tracking-wide cursor-pointer px-3 py-1.5 rounded-[8px] transition-colors shrink-0;
+
+  &:hover {
+    background-color: rgba($red, .08);
+  }
+}
+
+.btngray {
+  background-color: $white !important;
+  color: $lightBlack !important;
+  border-color: $gray !important;
 }
 
 .uploader{
@@ -124,50 +344,27 @@
   }
 }
 .formFilters{
-    @apply inline-block mt-2.5 relative;
-    .customFilters{
-        @apply mb-0 -mt-4;
-            .lbl{
-                color: $lightBlack;
-                @apply text-[10px] uppercase;
-                span{
-                    color: $red;
-                    @apply text-[13px] float-right ml-1.25 -mt-0.75;
-                }
-            }
-            .npt{
-                @apply p-0;
-            }
-            .selectedClient{
-                @apply flex-1;
-            }
-            .monthYear{
-                @apply w-40;
-            }
-            .selectParentDat, .selectedChildDat{
-                @apply w-75;
-            }
-        }
+    @apply inline-block mt-2.5 relative w-full;
 }
 
+// Table rendering, header/fixed-column styling, horizontal scroll, and
+// pagination are all now owned by the shared ColumnFilterTable component
+// (same one the Clients page uses) — this class just wraps it for the
+// Loader overlay position plus a couple of page-specific row classNames.
 .tableRecords{
-    @apply relative;
-    .check{
-        @apply inline;
-        filter: invert(62%) sepia(45%) saturate(6153%) hue-rotate(87deg) brightness(96%) contrast(89%);
-    }
-    .activeRow, .activeRow td, .activeRow:hover td{
-      background-color: $lightGray !important;
-    }
+    @apply relative w-full max-w-full;
+
     .client{
       p{
         @apply text-[11px] -mt-0.5;
       }
     }
     .summaryRow{
-      color: $lightBlue;
+      color: $btnBlue;
       @apply font-bold;
       td{
+        border-bottom: none !important;
+        border-top: 1.5px solid rgba($btnBlue, .25) !important;
         @apply px-2.5!;
       }
     }
@@ -180,10 +377,149 @@
         }
     }
 }
-.tblBtns{
-    @apply flex flex-row mt-5 w-130;
-    .button{
-        @apply ml-2;
+// Step 2 header: client chip + DAT-type segmented control + filters popover
+// + active-filter chips, all on one line.
+.step2Header {
+    @apply flex flex-row flex-wrap items-center gap-3 mt-5 mb-4;
+}
+
+.columnsSlot {
+    @apply ml-auto;
+}
+
+.bottomNav {
+    @apply flex flex-row items-center mt-5;
+}
+
+.clientChip {
+    background-color: rgba($btnBlue, .08);
+    color: $btnBlue;
+    @apply inline-flex items-center gap-1.5 h-10 px-3 rounded-[10px] text-[12.5px] font-medium;
+
+    strong {
+        font-weight: 700;
+    }
+
+    button {
+        color: $darkgray;
+        background: none;
+        border: none;
+        @apply text-[11.5px] font-semibold underline cursor-pointer ml-1;
+
+        &:hover {
+            color: $btnBlue;
+        }
+    }
+}
+
+.datTypeSegmented {
+    // AntD's Segmented renders its own white sliding "thumb" element on top
+    // of the items (separate from the item's own background-color) that
+    // animates its transform/width over ~motionDurationSlow by default —
+    // that's the perceived delay. Its enter/exit is driven by rc-motion,
+    // which listens for the transition to actually complete (transitionend)
+    // before unmounting the thumb — so the transition can be sped way up,
+    // but not removed outright (`transition: none`), or the thumb never
+    // fires that event and gets stuck visible/white on top of the selected
+    // item instead of unmounting once settled.
+    :global(.ant-segmented-item),
+    :global(.ant-segmented-thumb) {
+        transition-duration: .01s !important;
+    }
+    :global(.ant-segmented-item) {
+        @apply text-[12.5px] font-semibold;
+    }
+    :global(.ant-segmented-item-selected) {
+        background-color: $btnBlue !important;
+        color: $white !important;
+    }
+    // Belt-and-suspenders: color the thumb itself too, so even during the
+    // brief instant it's present it reads as blue, never white.
+    :global(.ant-segmented-thumb) {
+        background-color: $btnBlue !important;
+    }
+    :global(.ant-segmented-item-label) {
+        @apply h-8! flex! items-center!;
+    }
+}
+
+.dateSettingsValue {
+    @apply ml-2;
+}
+
+.settingsHint {
+    background-color: #fff6e5;
+    color: #a66a00;
+    @apply text-[12px] leading-5 rounded-[8px] px-3 py-2 mt-0 mb-3;
+}
+
+.filterChip {
+    background-color: $lightGray;
+    color: $lightBlack;
+    @apply inline-flex items-center gap-1.5 h-10 px-3 rounded-[10px] text-[12px] font-medium;
+
+    button {
+        color: $darkgray;
+        background: none;
+        border: none;
+        @apply cursor-pointer text-[14px] leading-none;
+
+        &:hover {
+            color: $red;
+        }
+    }
+}
+
+.ghostBtn {
+    background: none;
+    color: $lightBlack;
+    border: 1px solid rgba($gray, .9);
+    @apply h-10 px-4 rounded-[10px] text-[13px] font-semibold cursor-pointer transition-colors;
+
+    &:hover {
+        border-color: $darkgray;
+    }
+}
+
+.outlinedDangerBtn {
+    background-color: $accentOrange;
+    color: $white;
+    border: 1px solid $accentOrange;
+    @apply h-10 px-4 rounded-[10px] text-[13px] font-semibold cursor-pointer transition-colors;
+
+    &:hover:not(:disabled) {
+        background-color: $accentOrangeDark;
+        border-color: $accentOrangeDark;
+    }
+    &:disabled {
+        background-color: $gray;
+        color: $darkgray;
+        border-color: $gray;
+        @apply cursor-not-allowed opacity-60;
+    }
+}
+
+.primaryBtn {
+    background-color: $btnBlue;
+    color: $white;
+    border: none;
+    @apply h-10 px-5 rounded-[10px] text-[13px] font-semibold cursor-pointer transition-colors
+    inline-flex items-center gap-2;
+
+    .downloadIcon {
+        background-color: $white;
+    }
+
+    &:hover:not(:disabled) {
+        background-color: $btnBlueHover;
+    }
+    &:disabled {
+        background-color: $gray;
+        @apply cursor-not-allowed;
+
+        .downloadIcon {
+            background-color: $darkgray;
+        }
     }
 }
 .customFileUpload{
@@ -195,7 +531,7 @@
         border: 0;
     }
     &.err{
-        border-color: $red;
+        border: $fieldErrorBorder;
     }
     &.disabled{
         background-color: $gray;

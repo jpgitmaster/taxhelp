@@ -1,16 +1,50 @@
 import Image from 'next/image'
-import { DatePicker, Table } from 'antd'
+import { useState, useRef, ChangeEvent } from 'react'
+import { DatePicker, Segmented } from 'antd'
+import PageHeader from '@/components/reusables/PageHeader'
 import scss from './styles/DatFile.module.scss'
 import { signOut, getSession } from 'next-auth/react'
 import Loader from '@/components/reusables/RotatingLoader'
 import ProComponent from '@/components/reusables/ProComponent'
-import CustomContainer from '@/components/reusables/CustomContainer'
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { Session, PageProps } from '@/controllers/layouts/types/cms_types'
 import useUploadDocuments from '@/controllers/documents/useUploadDocument'
 import ClientsDropdown from '@/components/pages/bookkeeper/documents/ClientsDropdown'
-import DocumentsTableDropdown from '@/components/pages/bookkeeper/documents/DocumentsTableDropdown'
 import DocumentsChildTableDropdown from '@/components/pages/bookkeeper/documents/DocumentsChildTableDropdown'
+import SectionHeader from '@/components/reusables/SectionHeader'
+import FilterPopoverButton from '@/components/reusables/FilterPopoverButton'
+import filterPopoverScss from '@/components/reusables/styles/FilterPopoverButton.module.scss'
+import ColumnsDropdownButton from '@/components/reusables/ColumnsDropdownButton'
+import ConfirmLeaveModal from '@/components/reusables/ConfirmLeaveModal'
+import ConfirmDeleteModal from '@/components/reusables/ConfirmDeleteModal'
+import LoadingModal from '@/components/reusables/LoadingModal'
+import Toast from '@/components/reusables/Toast'
+import ColumnFilterTable, { ColumnFilterTableColumn, orderColumns } from '@/components/reusables/ColumnFilterTable'
+import { Table } from 'antd'
+import useWizard from '@/controllers/wizard/useWizard'
+import WizardNav from '@/components/pages/bookkeeper/sales/wizard/WizardNav'
+import WizardField from '@/components/pages/bookkeeper/sales/wizard/WizardField'
+import type { WizardStepDefinition } from '@/components/pages/bookkeeper/sales/wizard/WizardSteps'
+import wizardScss from '@/components/pages/bookkeeper/sales/wizard/styles/Wizard.module.scss'
+
+const WIZARD_STEPS: WizardStepDefinition[] = [
+    { key: 1, title: 'Step 1', subtitle: 'Upload Document' },
+    { key: 2, title: 'Step 2', subtitle: 'Generate DAT File' },
+]
+
+const scrollToTop = (el: HTMLElement | null) => {
+    let node: HTMLElement | null = el
+    while (node) {
+        const style = window.getComputedStyle(node)
+        if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
+            node.scrollTo({ top: 0, behavior: 'smooth' })
+            return
+        }
+        node = node.parentElement
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 const DAT_File_V = () => {
     const {
         doc,
@@ -18,32 +52,35 @@ const DAT_File_V = () => {
         user,
         file,
         status,
-        width_,
+        fileSizeError,
         options,
         clientArr,
         datLoader,
+        isPreparingDownload,
+        uploadError,
         childOptions,
         rowSelection,
         clientLoader,
         isDownloading,
         selectedMonth,
-        displayDocsTbl,
         displayClients,
         selectedRowKeys,
         displayChildDocsTbl,
 
         setSelectedMonth,
+        setUploadError,
+        setDeletedRowIds,
+        setSelectedRowKeys,
         setDisplayClients,
-        setDisplayDocsTbl,
         setDisplayChildDocsTbl,
 
         getColumns,
         
         handleChange,
         handleToggle,
-        handleCancel,
         handleDAT_Upload,
         handleFileChange,
+        handleRemoveFile,
         handleSelectTable,
         handleSelectClient,
         handleDeleteSelected,
@@ -78,326 +115,531 @@ const DAT_File_V = () => {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
         })
+
+    const [selectedOptionalKeys, setSelectedOptionalKeys] = useState<string[]>([])
+    const toggleOptionalColumn = (key: string) => {
+        setSelectedOptionalKeys(prev =>
+            prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]
+        )
+    }
+    const allColumns = getColumns() as ColumnFilterTableColumn<(typeof rows)[number]>[]
+    // Same ordering ColumnFilterTable applies internally, for the Table.Summary row's cell positions.
+    const summaryOrderedColumns = orderColumns(allColumns, selectedOptionalKeys)
+
+    const [sortBy, setSortBy] = useState<string | null>(null)
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
+    const sortedRows = sortBy
+        ? [...rows].sort((a, b) => {
+            const aVal = a[sortBy as keyof typeof a]
+            const bVal = b[sortBy as keyof typeof b]
+            const cmp = String(aVal ?? '').localeCompare(String(bVal ?? ''), undefined, { numeric: true })
+            return sortOrder === 'desc' ? -cmp : cmp
+        })
+        : rows
+
+    const [tablePage, setTablePage] = useState(1)
+    const [tablePageSize, setTablePageSize] = useState(10)
+    const pageCount = Math.max(1, Math.ceil(rows.length / tablePageSize))
+    const currentTablePage = Math.min(tablePage, pageCount)
+    const pagedRows = sortedRows.slice(
+        (currentTablePage - 1) * tablePageSize,
+        currentTablePage * tablePageSize
+    )
     const isDownloadDisabled =
         !doc.client.id ||
         !selectedMonth ||
         !doc.selectedTable.value ||
         (childOptions.length > 0 && !doc.selectedChildTable.value) ||
-        rows.length === 0 || selectedRowKeys.length > 0
+        rows.length === 0 || selectedRowKeys.length > 0 ||
+        // Prevents rapid double-clicks firing multiple download requests.
+        isPreparingDownload || datLoader
+
+    const isStep1Complete = !!doc.client.id && !!file && rows.length > 0
+
+    const { step, goNext, goBack, isFirstStep } = useWizard({
+        totalSteps: WIZARD_STEPS.length,
+        validateStep: (s) => (s === 1 ? isStep1Complete : true),
+    })
+
+    const rootRef = useRef<HTMLDivElement>(null)
+
+    const handleBackStep = () => {
+        scrollToTop(rootRef.current)
+        goBack()
+    }
+
+    // Going back to Step 1 abandons Step 2 filters/selections — confirm first.
+    const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
+    const requestGoBackToStep1 = () => setShowLeaveConfirm(true)
+    const confirmGoBackToStep1 = () => {
+        setShowLeaveConfirm(false)
+        // Keep client/file; only restore deleted rows and reset Step 2's view state.
+        setDeletedRowIds([])
+        handleSelectTable({ value: 'SALES', label: 'SUMMARY LIST OF SALES (SLS)' })
+        handleSelectChildTable({ value: '', label: '', parentValue: '' })
+        setSelectedMonth(null)
+        setSortBy(null)
+        setSortOrder('asc')
+        setTablePage(1)
+        setTablePageSize(10)
+        setSelectedOptionalKeys([])
+        setSelectedRowKeys([])
+        handleBackStep()
+    }
+
+    // Set only inside handleNextStep, never derived reactively, so field changes can't arm them.
+    const [showClientError, setShowClientError] = useState(false)
+    const [showFileError, setShowFileError] = useState(false)
+
+    const displayedStep1Errors = {
+        client: showClientError && !doc.client.id ? 'Please select a client.' : undefined,
+        file: fileSizeError || (showFileError && (!file || rows.length === 0)
+            ? 'Please upload a valid file before continuing.'
+            : undefined),
+    }
+
+    // Clear the file error immediately on direct interaction, rather than waiting for Next.
+    const handleFileChangeWrapped = (e: ChangeEvent<HTMLInputElement>) => {
+        setShowFileError(false)
+        handleFileChange(e)
+    }
+
+    const handleRemoveFileClick = () => {
+        setShowFileError(false)
+        handleRemoveFile()
+    }
+
+    const handleNextStep = () => {
+        scrollToTop(rootRef.current)
+
+        if (!doc.client.id) {
+            setShowClientError(true)
+            setShowFileError(false)
+            return
+        }
+
+        setShowClientError(false)
+
+        if (!file || rows.length === 0) {
+            setShowFileError(true)
+            return
+        }
+
+        setShowFileError(false)
+        goNext()
+    }
+
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+    const requestDeleteSelected = () => setShowDeleteConfirm(true)
+    const confirmDeleteSelected = () => {
+        setShowDeleteConfirm(false)
+        handleDeleteSelected()
+    }
+
+    const DOC_TYPE_OPTIONS = [
+        { label: 'SLS', value: 'SALES' },
+        { label: 'SLP', value: 'PURCHASES' },
+        { label: 'QAP', value: 'QAP' },
+        { label: 'SAWT', value: 'SAWT' },
+    ]
+    const docTypeShortLabel = (value: string) => DOC_TYPE_OPTIONS.find(o => o.value === value)?.label ?? value
+
+    // DAT Settings selections are drafts; the table only switches once Search is clicked.
+    const [draftTable, setDraftTable] = useState(doc.selectedTable)
+    const [draftMonth, setDraftMonth] = useState(selectedMonth)
+    const [draftChildTable, setDraftChildTable] = useState(doc.selectedChildTable)
+
+    // Resync drafts only when applied values change (Search/Clear), never mid-edit.
+    // Updated during render, not in a useEffect, per React's reset-on-prop-change pattern.
+    const [prevApplied, setPrevApplied] = useState({
+        table: doc.selectedTable,
+        month: selectedMonth,
+        childTable: doc.selectedChildTable,
+    })
+    if (
+        prevApplied.table !== doc.selectedTable ||
+        prevApplied.month !== selectedMonth ||
+        prevApplied.childTable !== doc.selectedChildTable
+    ) {
+        setPrevApplied({ table: doc.selectedTable, month: selectedMonth, childTable: doc.selectedChildTable })
+        setDraftTable(doc.selectedTable)
+        setDraftMonth(selectedMonth)
+        setDraftChildTable(doc.selectedChildTable)
+    }
+
+    const draftChildOptions = options.find(o => o.value === draftTable.value)?.children || []
+
+    const handleApplyFilters = () => {
+        handleSelectTable(draftTable)
+        if (draftChildTable.value) handleSelectChildTable(draftChildTable)
+        setSelectedMonth(draftMonth)
+    }
+
     return (
         <ProComponent loading={isReady} hasPermission={hasPermission} err='404'>
+            <ConfirmDeleteModal
+                open={showDeleteConfirm}
+                title={`Delete ${selectedRowKeys.length} selected record${selectedRowKeys.length === 1 ? '' : 's'}?`}
+                description='This action cannot be undone.'
+                onConfirm={confirmDeleteSelected}
+                onCancel={() => setShowDeleteConfirm(false)}
+            />
+            <ConfirmLeaveModal
+                open={showLeaveConfirm}
+                onConfirm={confirmGoBackToStep1}
+                onCancel={() => setShowLeaveConfirm(false)}
+            />
+            {/* uploadError can be set from either step (Step 1's file-read/
+                template-download failures, or Step 2's validation/download
+                failures), so this renders regardless of which step is active —
+                it used to live only inside the step===2 branch and silently
+                never showed for Step 1 errors. */}
+            <Toast
+                show={!!uploadError}
+                type='error'
+                title='Upload Failed'
+                description={uploadError ?? ''}
+                durationMs={6000}
+                onClose={() => setUploadError(null)}
+            />
+            <div className={scss.pageGradient} ref={rootRef}>
             <div className={scss.heroBanner}>
                 <div className={scss.left}>
-                    <span className={scss.badge}>
-                        ⭐ Trusted by 5,000+ Businesses
-                    </span>
+                    <PageHeader
+                        eyebrow={['DAT File']}
+                        title='DAT File'
+                        description='Generate BIR DAT files for VAT Sales, Purchases, and Expanded Withholding Tax.'
+                    />
 
-                    <h1>Generate BIR DAT Files in Seconds</h1>
-
-                    <p>
+                    <p className={scss.heroDescription}>
                         Upload your Excel file and instantly generate
                         compliant DAT files for VAT Sales, Purchases,
                         and Expanded Withholding Tax.
                     </p>
 
-                    <div className={scss.features}>
-                        <span><Image src='/svgs/check.svg' alt='Check' unoptimized={true} priority height={25} width={25} className={scss.check} /> BIR Ready</span>
-                        <span><Image src='/svgs/check.svg' alt='Check' unoptimized={true} priority height={25} width={25} className={scss.check} /> No Installation</span>
-                        <span><Image src='/svgs/check.svg' alt='Check' unoptimized={true} priority height={25} width={25} className={scss.check} /> Secure Cloud Processing</span>
+                    <div className={scss.featureRow}>
+                        <div className={scss.featureItem}>
+                            <span className={scss.featureIcon}>
+                                <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.75' strokeLinecap='round' strokeLinejoin='round'>
+                                    <path d='M9 12l2 2 4-4' />
+                                    <circle cx='12' cy='12' r='9' />
+                                </svg>
+                            </span>
+                            <span>BIR Ready</span>
+                        </div>
+
+                        <span className={scss.featureDivider} />
+
+                        <div className={scss.featureItem}>
+                            <span className={scss.featureIcon}>
+                                <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.75' strokeLinecap='round' strokeLinejoin='round'>
+                                    <path d='M12 3v12' />
+                                    <path d='M7 8l5-5 5 5' />
+                                    <path d='M5 21h14' />
+                                </svg>
+                            </span>
+                            <span>No Installation</span>
+                        </div>
+
+                        <span className={scss.featureDivider} />
+
+                        <div className={scss.featureItem}>
+                            <span className={scss.featureIcon}>
+                                <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.75' strokeLinecap='round' strokeLinejoin='round'>
+                                    <path d='M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10Z' />
+                                </svg>
+                            </span>
+                            <span>Secure Cloud Processing</span>
+                        </div>
                     </div>
                 </div>
 
                 <div className={scss.right}>
-                    <div className={scss.imageContainer}>
-                        <Image src='/images/taxhelp_image4_.JPG' alt="Generate BIR DAT Files in Seconds" width={400} height={200} />
+                    <div className={scss.imageStack}>
+                        <span className={scss.imageAccent} />
+                        <span className={scss.imageAccentDots} />
+                        <div className={scss.imageContainer}>
+                            <Image src='/images/taxhelp_image4_.JPG' alt='Generate BIR DAT files' width={320} height={220} />
+                        </div>
+                        <div className={scss.imageChip}>
+                            <span className={scss.imageChipIcon}>✓</span>
+                            BIR-ready output
+                        </div>
                     </div>
-                    <button type='button' className={scss.button+' '+scss.btngreen+' '+scss.btnTemplate} onClick={handleDownloadTemplate}>
-                        Download DAT Template
-                    </button>
                 </div>
             </div>
-            <div className={scss.stats}>
-                <div className={scss.statCard}>
-                    <h2>18,000+</h2>
-                    <span>DAT Files Generated</span>
-                </div>
 
-                <div className={scss.statCard}>
-                    <h2>2,300+</h2>
-                    <span>Businesses</span>
-                </div>
-
-                <div className={scss.statCard}>
-                    <h2>99.9%</h2>
-                    <span>Success Rate</span>
-                </div>
-
-                <div className={scss.statCard}>
-                    <h2>24/7</h2>
-                    <span>Cloud Processing</span>
-                </div>
-            </div>
             {
-                file ?
+                step === 2 ?
                 <form onSubmit={handleDAT_Upload} className={scss.formFilters}>
-                    { (datLoader) && <Loader scss={scss} position='absolute' />}
-                    <div className={scss.cards+' '+scss.customFilters}>
-                        <div className={scss.selectedClient}>
-                            <label className={scss.lbl}>
-                                Selected Client
-                            </label>
-                            <ClientsDropdown
-                                doc={doc}
-                                clients={clientArr}
-                                loader={clientLoader}
-                                displayClients={displayClients}
+                    <LoadingModal
+                        open={isPreparingDownload || datLoader}
+                        title='Generating your DAT file'
+                        subtitle='Please wait while we prepare your file for download.'
+                    />
 
-                                setDisplayClients={setDisplayClients}
+                    <div className={scss.step2Header}>
+                        <div className={scss.clientChip}>
+                            Client: <strong>{doc.client.registered_name || `${doc.client.first_name} ${doc.client.last_name}`}</strong>
+                            <button type='button' onClick={requestGoBackToStep1}>Change</button>
+                        </div>
 
-                                handleChange={handleChange}
-                                handleToggle={handleToggle}
-                                handleSelectClient={handleSelectClient}
+                        <FilterPopoverButton
+                            label={(() => {
+                                const parts = [
+                                    selectedMonth ? selectedMonth.format('MMM YYYY') : null,
+                                    docTypeShortLabel(doc.selectedTable.value),
+                                    doc.selectedChildTable.value || null,
+                                ].filter(Boolean)
+                                return parts.length ? (
+                                    <>
+                                        <span>DAT Settings:</span>
+                                        <span className={scss.dateSettingsValue}>{parts.join(' · ')}</span>
+                                    </>
+                                ) : 'DAT Settings'
+                            })()}
+                            requiredUnmet={!selectedMonth || (childOptions.length > 0 && !doc.selectedChildTable.value)}
+                            active={!!(selectedMonth || doc.selectedChildTable.value)}
+                            onSearch={handleApplyFilters}
+                            onClear={() => { setSelectedMonth(null); handleSelectChildTable({ value: '', label: '', parentValue: '' }) }}
+                        >
+                            <p className={scss.settingsHint}>
+                                Pick a single type and period to enable Download.
+                            </p>
+                            <div className={filterPopoverScss.fieldRow}>
+                                <span className={filterPopoverScss.fieldLabel}>Document Type</span>
+                                <div className={filterPopoverScss.fieldValue}>
+                                    <Segmented
+                                        className={scss.datTypeSegmented}
+                                        value={draftTable.value}
+                                        onChange={(value) => {
+                                            const match = DOC_TYPE_OPTIONS.find(o => o.value === value)
+                                            const fullMatch = options.find(o => o.value === value)
+                                            if (match) {
+                                                setDraftTable({ value: match.value, label: fullMatch?.label ?? match.label })
+                                                setDraftChildTable({ value: '', label: '', parentValue: '' })
+                                            }
+                                        }}
+                                        options={DOC_TYPE_OPTIONS}
+                                    />
+                                </div>
+                            </div>
+                            <div className={filterPopoverScss.fieldRow}>
+                                <span className={filterPopoverScss.fieldLabel}>Taxable Month</span>
+                                <div className={filterPopoverScss.fieldValue}>
+                                    <DatePicker
+                                        picker="month"
+                                        value={draftMonth}
+                                        onChange={(date) => setDraftMonth(date)}
+                                    />
+                                </div>
+                            </div>
+                            {draftChildOptions.length > 0 && (
+                                <div className={filterPopoverScss.fieldRow}>
+                                    <span className={filterPopoverScss.fieldLabel}>{docTypeShortLabel(draftTable.value)}</span>
+                                    <div className={filterPopoverScss.fieldValue}>
+                                        <DocumentsChildTableDropdown
+                                            doc={{ ...doc, selectedChildTable: draftChildTable }}
+                                            options={draftChildOptions}
+                                            displayDocsTbl={displayChildDocsTbl}
+                                            handleToggle={handleToggle}
+                                            handleSelectTable={(selected) => setDraftChildTable({ value: selected.value, label: selected.label, parentValue: selected.parentValue ?? '' })}
+                                            setDisplayDocsTbl={setDisplayChildDocsTbl}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </FilterPopoverButton>
+
+                        <div className={scss.columnsSlot}>
+                            <ColumnsDropdownButton
+                                options={allColumns.filter(c => c.optional).map(c => ({ key: c.key, title: c.title }))}
+                                selectedKeys={selectedOptionalKeys}
+                                onToggle={toggleOptionalColumn}
                             />
                         </div>
-                        <div className={scss.monthYear}>
-                            <label className={scss.lbl}>
-                                Taxable Month & Year
-                            </label>
-                            <DatePicker
-                                picker="month"
-                                value={selectedMonth}
-                                onChange={(date) => setSelectedMonth(date)}
-                                style={{ border: "1px solid #c4c3c3" }}
-                            />
-                        </div>
-                        <div className={scss.selectParentDat}>
-                            <label className={scss.lbl}>
-                                Select Table
-                            </label>
-                            <DocumentsTableDropdown
-                                doc={doc}
-                                options={options}
-                                displayDocsTbl={displayDocsTbl}
-                                handleToggle={handleToggle}
-                                setDisplayDocsTbl={setDisplayDocsTbl}
-                                handleSelectTable={handleSelectTable}
-                            />
-                        </div>
-                        <div className={scss.selectedChildDat}>
-                            <label className={scss.lbl}>
-                                {childOptions?.length ? doc.selectedTable.label : <>&nbsp;</>}
-                            </label>
-                            <DocumentsChildTableDropdown
-                                doc={doc}
-                                options={childOptions}
-                                displayDocsTbl={displayChildDocsTbl}
-                                handleToggle={handleToggle}
-                                handleSelectTable={handleSelectChildTable}
-                                setDisplayDocsTbl={setDisplayChildDocsTbl}
-                            />
-                        </div>
-                    </div>
-                    <div className={scss.tblBtns}>
-                        <button type='submit' className={scss.button+' '+scss.btnblue} disabled={isDownloadDisabled}>
-                            Download as DAT File
-                        </button>
+
                         <button
                             type='button'
-                            className={scss.button + ' ' + scss.btnred}
-                            onClick={handleDeleteSelected}
+                            className={scss.outlinedDangerBtn}
+                            onClick={requestDeleteSelected}
                             disabled={!selectedRowKeys.length}
                         >
-                            Delete Selected
+                            Delete{selectedRowKeys.length > 0 ? ` (${selectedRowKeys.length})` : ' Selected'}
                         </button>
-                        <button type='button' className={scss.button+' '+scss.btnorange} onClick={handleCancel}>
-                            Cancel
+                        <button type='submit' className={scss.primaryBtn} disabled={isDownloadDisabled}>
+                            <span className={scss.downloadIcon} />
+                            Download as DAT File
                         </button>
                     </div>
-                    <div className={scss.tableRecords} style={{width:width_+'px', marginTop: '15px'}}>
+                    <div className={scss.tableRecords} style={{marginTop: '15px'}}>
                         { (loader || isDownloading) && <Loader scss={scss} position='absolute' />}
-                        <Table
+                        <ColumnFilterTable
                             rowKey='id'
-                            dataSource={rows}
-                            pagination={false}
-                            columns={getColumns()}
+                            columns={allColumns}
+                            dataSource={pagedRows}
+                            loading={loader || isDownloading}
+                            selectedOptionalKeys={selectedOptionalKeys}
                             rowSelection={rowSelection}
-                            scroll={{ x: 'max-content', y: 90 * 5 }}
+                            scrollY={450}
+                            sortBy={sortBy}
+                            sortOrder={sortOrder}
+                            onSortChange={(field, order) => { setSortBy(field); setSortOrder(order); setTablePage(1) }}
+                            pagination={{
+                                current: currentTablePage,
+                                pageSize: tablePageSize,
+                                total: rows.length,
+                                onChange: setTablePage,
+                                onPageSizeChange: (size) => { setTablePageSize(size); setTablePage(1) },
+                            }}
                             summary={() => {
+                                // Built from visible columns, not hardcoded indices, so toggling columns can't misalign totals.
+                                const NON_NUMERIC_KEYS = new Set([
+                                    'taxableMonth', 'tin', 'branchCode', 'individualName',
+                                    'registeredName', 'address1', 'address2', 'atc_code',
+                                    'vat_rate', 'tax_rate',
+                                ])
+
                                 return (
                                     <Table.Summary fixed>
                                         <Table.Summary.Row className={scss.summaryRow}>
                                             {/* Checkbox column */}
                                             <Table.Summary.Cell index={0} />
 
-                                            {/* TOTAL */}
-                                            <Table.Summary.Cell index={1}>
-                                            TOTAL
-                                            </Table.Summary.Cell>
-                                            {/* Empty text columns */}
-                                            {[2,3,4,5,6,7].map(i => (
-                                            <Table.Summary.Cell key={i} index={i} />
+                                            {summaryOrderedColumns.map((col, i) => (
+                                                <Table.Summary.Cell key={col.key} index={i + 1}>
+                                                    {i === 0
+                                                        ? 'TOTAL'
+                                                        : !NON_NUMERIC_KEYS.has(col.key)
+                                                            ? formatNumber(total(col.key as NumericFields))
+                                                            : null}
+                                                </Table.Summary.Cell>
                                             ))}
-                                            {doc.selectedTable.value === 'SALES' ? (
-                                                <>
-                                                    <Table.Summary.Cell index={8}>
-                                                        {formatNumber(total('exempt_sales'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={9}>
-                                                        {formatNumber(total('zero_rated_sales'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={10}>
-                                                        {formatNumber(total('vatable_sales'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={11}>
-                                                        {formatNumber(total('gross_amount'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={12} />
-
-                                                    <Table.Summary.Cell index={13}>
-                                                        {formatNumber(total('vat_amount'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={14}>
-                                                        {formatNumber(total('gross_taxable'))}
-                                                    </Table.Summary.Cell>
-                                                </>
-                                            ) : doc.selectedTable.value === 'PURCHASES' ? (
-                                                <>
-                                                    <Table.Summary.Cell index={8}>
-                                                        {formatNumber(total('exempt_purchases'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={9}>
-                                                        {formatNumber(total('zero_rated_purchases'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={10}>
-                                                        {formatNumber(total('vatable_purchases'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={11}>
-                                                        {formatNumber(total('vatable_purchase_of_services'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={12}>
-                                                        {formatNumber(total('vatable_purchase_of_capital_goods'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={13}>
-                                                        {formatNumber(total('vatable_purchase_of_other_goods'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={14}>
-                                                        {formatNumber(total('gross_amount'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={15} />
-
-                                                    <Table.Summary.Cell index={16}>
-                                                        {formatNumber(total('vat_amount'))}
-                                                    </Table.Summary.Cell>
-
-                                                    <Table.Summary.Cell index={17}>
-                                                        {formatNumber(total('gross_taxable'))}
-                                                    </Table.Summary.Cell>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    {/* ATC Code */}
-                                                    <Table.Summary.Cell index={8} />
-
-                                                    {/* Amount of Income Payment */}
-                                                    <Table.Summary.Cell index={9}>
-                                                        {formatNumber(total('income_payment'))}
-                                                    </Table.Summary.Cell>
-
-                                                    {/* Tax Rate */}
-                                                    <Table.Summary.Cell index={10} />
-
-                                                    {/* Amount of Tax Withheld */}
-                                                    <Table.Summary.Cell index={11}>
-                                                        {formatNumber(total('tax_amount'))}
-                                                    </Table.Summary.Cell>
-                                                </>
-                                            )}
                                         </Table.Summary.Row>
                                     </Table.Summary>
                                 )
                             }}
                         />
                     </div>
-                    <div className={scss.pagination}>
-                        {
-                        rows.length != 0 &&
-                        <div className={scss.total_records}>
-                            {'Total Record'+ (rows.length > 1 ? 's' : '')}: <strong>{rows.length}</strong>
-                        </div>
-                        }
+
+                    <div className={scss.bottomNav}>
+                        <button type='button' className={scss.ghostBtn} onClick={requestGoBackToStep1}>
+                            ← Back
+                        </button>
                     </div>
-                    <br /><br />
                 </form>
                 :
-                <>
-                    <br /><br />
-                    <div className={scss.cards+' '+scss.uploader}>
+                <div className={wizardScss.wizard}>
+                    <div className={wizardScss.panel + ' ' + scss.stepOneField}>
                         { isDownloading && <Loader scss={scss} position='absolute' />}
-                        <CustomContainer
-                            scss={scss}
-                            width={100}
-                            required={true}
-                            label='Select Client'
-                            className={scss.selectedClient}
-                        >
-                            <ClientsDropdown
-                                doc={doc}
-                                clients={clientArr}
-                                loader={clientLoader}
-                                displayClients={displayClients}
 
-                                setDisplayClients={setDisplayClients}
+                        <SectionHeader title='DAT File Upload' />
 
-                                handleChange={handleChange}
-                                handleSelectClient={handleSelectClient}
-                                handleToggle={handleToggle}
-                            />
-                        </CustomContainer>
-                    </div>
-                    <div className={scss.customFile}>
-                        <div className={scss.customFileUpload + (!doc.client.id ? ' '+scss.disabled : '')}>
-                            <label className={scss.customFile}>
-                                <input
-                                    name="file"
-                                    type="file"
-                                    accept=".xlsx, .xls"
-                                    onChange={handleFileChange}
-                                />
-                                <div className={scss.empty_image}>
-                                    <Image
-                                        src="/svgs/reports.svg"
-                                        alt="Empty Image"
-                                        width={26}
-                                        height={26}
-                                        unoptimized
+                        <div className={wizardScss.fieldGrid}>
+                            <WizardField span={12} label='Select Client' required err={displayedStep1Errors.client}>
+                                <div className={scss.uploader}>
+                                    <ClientsDropdown
+                                        doc={doc}
+                                        err={displayedStep1Errors.client}
+                                        clients={clientArr}
+                                        loader={clientLoader}
+                                        displayClients={displayClients}
+
+                                        setDisplayClients={setDisplayClients}
+
+                                        handleChange={handleChange}
+                                        handleSelectClient={handleSelectClient}
+                                        handleToggle={handleToggle}
                                     />
                                 </div>
-                                <>
-                                    <p>Browse or upload your file here</p>
-                                    <span>
-                                        Supported formats: .xls, .xlsx<br />
-                                        Maximum file size: 5 MB
-                                    </span>
-                                </>
-                            </label>
+                            </WizardField>
+
+                            <WizardField span={12} err={displayedStep1Errors.file}>
+                                <div className={scss.uploadFieldHeader}>
+                                    <label>
+                                        Upload File <em>*</em>
+                                    </label>
+                                    <button type='button' className={scss.downloadTemplateLink} onClick={handleDownloadTemplate}>
+                                        <span className={scss.downloadIcon} />
+                                        Download Template
+                                    </button>
+                                </div>
+
+                                <div className={scss.customFile}>
+                                    {file ? (
+                                        <div className={scss.selectedFileCard}>
+                                            <div className={scss.selectedFileIcon}>
+                                                <Image
+                                                    src="/svgs/reports.svg"
+                                                    alt=""
+                                                    width={22}
+                                                    height={22}
+                                                    unoptimized
+                                                />
+                                            </div>
+                                            <div className={scss.selectedFileInfo}>
+                                                <strong>{file.name}</strong>
+                                                <span>{rows.length > 0 ? 'File ready' : 'Parsing…'}</span>
+                                            </div>
+                                            <button
+                                                type='button'
+                                                className={scss.removeFileBtn}
+                                                onClick={handleRemoveFileClick}
+                                            >
+                                                Remove
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <div className={scss.customFileUpload + (!doc.client.id ? ' '+scss.disabled : '') + (displayedStep1Errors.file ? ' '+scss.err : '')}>
+                                                <label className={scss.customFile}>
+                                                    <input
+                                                        name="file"
+                                                        type="file"
+                                                        accept=".xlsx, .xls"
+                                                        onChange={handleFileChangeWrapped}
+                                                    />
+                                                    <div className={scss.empty_image}>
+                                                        <Image
+                                                            src="/svgs/reports.svg"
+                                                            alt="Empty Image"
+                                                            width={26}
+                                                            height={26}
+                                                            unoptimized
+                                                        />
+                                                    </div>
+                                                    <>
+                                                        <p>Browse or drag your file here</p>
+                                                        <span>
+                                                            Supported formats: .xls, .xlsx<br />
+                                                            Maximum file size: 5 MB
+                                                        </span>
+                                                    </>
+                                                </label>
+                                            </div>
+
+                                            {!doc.client.id && !displayedStep1Errors.file && (
+                                                <div className={scss.disabledHint}>Select a client above to enable file upload.</div>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </WizardField>
                         </div>
                     </div>
-                    <br /><br /><br /><br /><br /><br />
-                </>
+
+                    <WizardNav
+                        isFirstStep={isFirstStep}
+                        isLastStep={false}
+                        submitLabel=''
+                        nextLabel='Next →'
+                        onBack={handleBackStep}
+                        onNext={handleNextStep}
+                    />
+                </div>
             }
             <br />
+            </div>
         </ProComponent>
     )
 }
