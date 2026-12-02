@@ -5,13 +5,22 @@ const initSupplierObj = {
     last_name: '',
     trade_name: '',
     first_name: '',
-    postal_code: '',
     middle_name: '',
+    postal_code: '',
     phone_number: '',
     first_address: '',
     second_address: '',
     registered_name: '',
     classification: 'INDIVIDUAL',
+    idempotency_key: '',
+    substreet: '',
+    street: '',
+    barangay: '',
+    barangay_code: '',
+    city_municipality: '',
+    city_municipality_code: '',
+    province: '',
+    province_code: '',
 }
 const initSupplier = {
     supplierArr: [],
@@ -21,18 +30,23 @@ const initSupplier = {
         last_name: '',
         trade_name: '',
         first_name: '',
-        postal_code: '',
         middle_name: '',
+        postal_code: '',
         phone_number: '',
         first_address: '',
         second_address: '',
         registered_name: '',
         classification: '',
+        street: '',
+        barangay: '',
+        city_municipality: '',
+        province: '',
     },
     totalSuppliers: 0,
     supplierObj: initSupplierObj,
 }
 
 export {
-    initSupplier
+    initSupplier,
+    initSupplierObj
 };
