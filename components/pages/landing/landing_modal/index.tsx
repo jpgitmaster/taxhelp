@@ -22,6 +22,8 @@ const LandingModal = ({ open, width, closable, children, onCancel }: PropsDefini
             mask={{ closable: closable !== false }}
             destroyOnHidden
             rootClassName={scss.landingModalRoot}
+            // {x:0,y:0} (not null) is needed to actually override the click-origin zoom animation.
+            mousePosition={{ x: 0, y: 0 }}
         >
             {children}
         </Modal>
