@@ -1,5 +1,15 @@
 @use '@/styles/colors' as *;
+@use '@/styles/antTable';
 @reference 'tailwindcss';
+
+// The actual portal wrapper AntD creates for the Columns popup (see
+// rootClassName on the Dropdown in ColumnsDropdownButton.tsx) — same fix as
+// FilterPopoverButton's .dropdownRoot: clears the table (contained to
+// z-index: 0 via .tableWrap below) but stays under the in-page header bar
+// (z-index: 10) and the app shell's fixed top bar/sidebar (z-index: 50).
+:global(.ant-dropdown).dropdownRoot {
+  z-index: 5 !important;
+}
 
 .wrapper {
   max-width: 100%;
@@ -11,27 +21,37 @@
 }
 
 .columnsBtn {
-  background-color: rgba($lightBlue, .12);
+  background-color: #eaf2ff;
   border: 1px solid transparent;
-  color: $blue;
-  @apply flex flex-row items-center gap-1.5 rounded-[10px] text-[12px] font-bold px-4 py-2 cursor-pointer transition-colors whitespace-nowrap;
+  color: $btnBlue;
+  @apply flex flex-row items-center gap-1.5 h-10 rounded-[10px] text-[12px] font-bold px-4 cursor-pointer transition-colors whitespace-nowrap;
 
+  // mask-image + background-color gives an exact color match to $btnBlue —
+  // the previous `filter` approximation (invert/sepia/hue-rotate chain)
+  // landed on a lighter, slightly different blue than the "Columns" text.
   &::after {
     content: '';
-    background-image: url('/svgs/arrowDown.svg');
-    background-repeat: no-repeat;
-    background-size: contain;
-    background-position: center;
-    filter: invert(27%) sepia(89%) saturate(1942%) hue-rotate(185deg) brightness(96%) contrast(101%);
+    background-color: $btnBlue;
+    -webkit-mask-image: url('/svgs/arrowDown.svg');
+    mask-image: url('/svgs/arrowDown.svg');
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-position: center;
+    mask-position: center;
     @apply w-2.5 h-1.5 ml-0.5;
   }
 
   &:hover {
-    background-color: rgba($lightBlue, .22);
+    background-color: #d6e6ff;
   }
 }
 
 .panel {
+  // Kept in sync with the .dropdownRoot wrapper override above.
+  position: relative;
+  z-index: 5;
   background-color: $white;
   border: 1px solid rgba($gray, .7);
   box-shadow: 0 4px 16px rgba(0, 0, 0, .08);
@@ -53,7 +73,7 @@
       @apply flex flex-row items-center gap-2 text-[13px] px-2 py-1.5 cursor-pointer rounded-[8px] w-full;
 
       &:hover {
-        background-color: rgba($lightBlue, .08);
+        background-color: rgba($btnBlue, .08);
       }
 
       input[type=checkbox] {
@@ -71,6 +91,18 @@
 .tableWrap {
   background-color: $white;
   box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .06);
+  // AntD's own sticky/fixed-column cells carry a z-index that SCALES WITH
+  // COLUMN COUNT (zIndexTableFixed(2) + columns*2 + 1 — 25+ on a wide table
+  // like DatFile's combined view). Without an explicit z-index here,
+  // `position: relative` alone does NOT create a new stacking context, so
+  // those high internal z-index values leak out and compete directly
+  // against the rest of the page (e.g. a popover opened above the table, or
+  // the page's own header bar) instead of staying contained to the table.
+  // Giving the wrapper its own explicit (low) z-index caps everything
+  // inside it to that single value from the outside, while all the
+  // internal ordering (fixed columns above scrolling body, etc.) still
+  // works exactly the same, since it's a purely local comparison now.
+  z-index: 0;
   @apply relative rounded-[10px] overflow-hidden;
 
   :global(.ant-table) {
@@ -95,79 +127,7 @@
       }
     }
   }
-  :global(.ant-table-thead > tr > th) {
-    background: linear-gradient(180deg, rgba($lightBlue, .14), rgba($lightBlue, .05)) !important;
-    border-bottom: 1.5px solid rgba($blue, .3) !important;
-    color: $blue;
-    white-space: nowrap;
-    @apply text-[13px] font-bold py-3! px-4!;
-
-    &::before {
-      display: none !important;
-    }
-  }
-  :global(.ant-table-column-sorters) {
-    position: relative;
-    display: block !important;
-    padding-right: 16px !important;
-    @apply py-0!;
-  }
-  :global(.ant-table-column-sorters .ant-table-column-title) {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  :global(.ant-table-column-sorter) {
-    position: absolute;
-    top: 50%;
-    right: 0;
-    transform: translateY(-50%);
-    color: rgba($blue, .55);
-  }
-  :global(.ant-table-column-sorter-up.active),
-  :global(.ant-table-column-sorter-down.active) {
-    color: $blue !important;
-  }
-  :global(.ant-table-tbody > tr > td) {
-    border-bottom: 1px solid rgba($gray, .5) !important;
-    color: $lightBlack;
-    @apply text-[13px] py-2.5! px-4!;
-  }
-  :global(tr.ant-table-measure-row td) {
-    padding: 0 !important;
-    height: 0 !important;
-    border: none !important;
-  }
-  :global(.ant-table-tbody > tr:last-child > td) {
-    border-bottom: none !important;
-  }
-  :global(.ant-table-tbody > tr) {
-    transition: background-color .12s ease;
-  }
-  :global(.ant-table-tbody > tr:hover > td) {
-    background-color: rgba($lightBlue, .06) !important;
-  }
-  :global(.ant-table-tbody .ant-table-cell-fix-left),
-  :global(.ant-table-tbody .ant-table-cell-fix-right),
-  :global(.ant-table-tbody .ant-table-cell-fix-start),
-  :global(.ant-table-tbody .ant-table-cell-fix-end) {
-    background-color: $white !important;
-  }
-  :global(.ant-table-thead .ant-table-cell-fix-left),
-  :global(.ant-table-thead .ant-table-cell-fix-right),
-  :global(.ant-table-thead .ant-table-cell-fix-start),
-  :global(.ant-table-thead .ant-table-cell-fix-end) {
-    background-color: #e8f3fd !important;
-  }
-  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-left),
-  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-right),
-  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-start),
-  :global(.ant-table-tbody > tr:hover .ant-table-cell-fix-end) {
-    background-color: #f5fafe !important;
-  }
-  :global(.ant-table-placeholder .ant-table-cell) {
-    @apply py-12!;
-  }
+  @include antTable.base;
 }
 
 .paginationRow {
@@ -191,14 +151,14 @@
     }
 
     &:hover {
-      border-color: $blue !important;
+      border-color: $btnBlue !important;
 
-      a { color: $blue !important; }
+      a { color: $btnBlue !important; }
     }
   }
   :global(.ant-pagination-item-active) {
-    background-color: $blue !important;
-    border-color: $blue !important;
+    background-color: $btnBlue !important;
+    border-color: $btnBlue !important;
 
     a {
       color: $white !important;
@@ -215,8 +175,8 @@
     @apply rounded-full! min-w-8! h-8!;
 
     &:hover {
-      border-color: $blue !important;
-      color: $blue !important;
+      border-color: $btnBlue !important;
+      color: $btnBlue !important;
     }
   }
   :global(.ant-pagination-disabled .ant-pagination-item-link) {
