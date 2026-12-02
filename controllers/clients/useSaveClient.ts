@@ -1,11 +1,17 @@
-import { ClientErr } from './types'
+import { ClientErr, ClientObj } from './types'
 import { useRouter } from 'next/router';
 import useQueryClients from './api/queries';
 import useMutationClients from './api/mutations';
 import useGlobal from '@/controllers/global/useGlobal'
 import useQueryUsers from '@/controllers/users/api/queries'
-import { useEffect, ChangeEvent, SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, ChangeEvent, SyntheticEvent } from 'react'
 import ValidatorV3 from '@/components/reusables/validation/ValidatorV3'
+import getErrorToast, { ToastError } from './getErrorToast'
+
+const STEP_FIELDS: Record<number, string[]> = {
+    1: ['representative_first_name', 'representative_last_name', 'representative_email', 'representative_phone'],
+    2: ['tin', 'rdo_code', 'classification', 'period', 'month_end', 'first_name', 'last_name', 'trade_name', 'registered_name', 'email', 'street', 'barangay', 'city_municipality', 'province', 'postal_code'],
+}
 
 const useSaveClient = () => {
     const {
@@ -29,10 +35,35 @@ const useSaveClient = () => {
     } = useMutationClients()
     const router = useRouter()
     const { clientID } = router.query
+    // Derived from the route, not user.app_type, since that can still be loading at submit time.
+    const isUsersTree = router.pathname.startsWith('/bookkeeper/users/clients')
     const {
         getUser
     } = useQueryUsers()
     const { data: user } = getUser()
+    const [submitError, setSubmitError] = useState<ToastError | null>(null)
+    const [successTitle, setSuccessTitle] = useState('')
+    const [toastType, setToastType] = useState<'success' | 'error'>('success')
+    const validationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+    // Clear any pending validation timer on unmount to avoid setState after unmount.
+    useEffect(() => {
+        return () => {
+            if (validationTimerRef.current) clearTimeout(validationTimerRef.current)
+        }
+    }, [])
+
+    // One idempotency key per create attempt, so a replayed submit maps to the same key.
+    useEffect(() => {
+        if (!clientID && !client.clientObj.idempotency_key) {
+            setClient(prev => ({
+                ...prev,
+                clientObj: { ...prev.clientObj, idempotency_key: crypto.randomUUID() }
+            }))
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [clientID])
+
     const { data: dataClient } = getClients(
         filter.currentPage,
         filter.recordsLimit,
@@ -40,7 +71,11 @@ const useSaveClient = () => {
         filter.search
     )
     const fieldValidations = {
-        tin: { usename: 'TIN No.', required: true },
+        tin: {
+            usename: 'TIN No.',
+            required: true,
+            regex: { pattern: /^\d{3}-\d{3}-\d{3}$/, message: 'TIN number is not a valid TIN number' },
+        },
         last_name: { usename: 'Last Name', ifCondition: {
             condition: client.clientObj.classification === 'INDIVIDUAL',
             required: true
@@ -50,8 +85,15 @@ const useSaveClient = () => {
             required: true
         }},
         rdo_code: { usename: 'RDO Code', required: true },
+        classification: { usename: 'Taxpayer Classification', required: true },
+        period: { usename: 'Accounting Period', required: true },
+        month_end: { usename: 'Fiscal Month End', required: true },
         email: { usename: 'Email', required: true, email: true },
-        representative_phone: { usename: 'Phone', required: true },
+        representative_phone: {
+            usename: 'Phone',
+            required: true,
+            regex: { pattern: /^\d{3}-\d{3}-\d{4}$/, message: 'Phone number is not a valid phone number' },
+        },
         trade_name: { usename: 'Trade Name', ifCondition: {
             condition: client.clientObj.classification === 'NON-INDIVIDUAL',
             required: true
@@ -60,15 +102,41 @@ const useSaveClient = () => {
             condition: client.clientObj.classification === 'NON-INDIVIDUAL',
             required: true
         }},
-        first_address: { usename: 'First Address', required: true },
-        second_address: { usename: 'Second Address', required: true },
+        street: { usename: 'Street', required: true },
+        barangay: { usename: 'Barangay', required: true },
+        city_municipality: { usename: 'City/Municipality', required: true },
+        province: { usename: 'Province', required: true },
         representative_last_name: { usename: 'Last Name', required: true },
         representative_first_name: { usename: 'First Name', required: true },
         representative_email: { usename: 'Email', required: true, email: true },
-        
+        postal_code: {
+            usename: 'Postal Code',
+            regex: { pattern: /^\d{4}$/, message: 'Postal code must be 4 digits' },
+        },
     }
-    
-    const { data, isLoading } = getClient(Number(clientID))
+
+    const validateFields = (fieldNames?: string[]) => {
+        const scopedValidations = fieldNames
+            ? Object.fromEntries(Object.entries(fieldValidations).filter(([key]) => fieldNames.includes(key)))
+            : fieldValidations
+
+        const {
+            validation_errors,
+            validation_has_error,
+        } = ValidatorV3(scopedValidations, client.clientObj)
+
+        setClient(prev => {
+            const nextErr = { ...prev.clientErr }
+            Object.keys(scopedValidations).forEach(key => delete nextErr[key])
+            return { ...prev, clientErr: { ...nextErr, ...validation_errors } as ClientErr }
+        })
+
+        return !validation_has_error
+    }
+
+    const validateStep = (step: number) => validateFields(STEP_FIELDS[step])
+
+    const { data, isLoading, isError } = getClient(Number(clientID))
 
     const formatPhoneNumber = (value: string) => {
         // remove all non-digits
@@ -77,14 +145,14 @@ const useSaveClient = () => {
         // remove leading 63 if user types it
         let cleaned = digits.startsWith("63") ? digits.slice(2) : digits;
 
-        // limit to 10 digits (PH mobile without +63)
+        // limit to 10 digits (PH mobile number, no country code — PH-only field)
         cleaned = cleaned.slice(0, 10);
 
         const part1 = cleaned.slice(0, 3);  // 926
         const part2 = cleaned.slice(3, 6);  // 123
         const part3 = cleaned.slice(6, 10); // 4567
 
-        let formatted = "(+63)";
+        let formatted = "";
 
         if (part1) formatted += part1;
         if (part2) formatted += `-${part2}`;
@@ -113,7 +181,8 @@ const useSaveClient = () => {
                             ...client.clientObj,
                             [name]: value,
                             registered_name: ''
-                        }
+                        },
+                        clientErr: {}
                     })
                 }
                 if (value === 'NON-INDIVIDUAL') {
@@ -125,10 +194,11 @@ const useSaveClient = () => {
                             last_name: '',
                             first_name: '',
                             middle_name: ''
-                        }
+                        },
+                        clientErr: {}
                     })
                 }
-                break;
+                return;
             case 'month_end':
                 if (value === '' || regexNumericOnly.test(value)) {
                     const numericValue = Number(value)
@@ -197,16 +267,70 @@ const useSaveClient = () => {
         }
         handleRemoveErr(client.clientErr, name)
     }
-    
+
+    const handleSelectRdoCode = (value: string) => {
+        setClient({
+            ...client,
+            clientObj: {
+                ...client.clientObj,
+                rdo_code: value
+            }
+        })
+        handleRemoveErr(client.clientErr, 'rdo_code')
+    }
+
+    const handleSelectProvince = (code: string, name: string) => {
+        setClient({
+            ...client,
+            clientObj: {
+                ...client.clientObj,
+                province_code: code,
+                province: name,
+                city_municipality_code: '',
+                city_municipality: '',
+                barangay_code: '',
+                barangay: '',
+            }
+        })
+        handleRemoveErr(client.clientErr, 'province')
+    }
+
+    const handleSelectCityMunicipality = (code: string, name: string) => {
+        setClient({
+            ...client,
+            clientObj: {
+                ...client.clientObj,
+                city_municipality_code: code,
+                city_municipality: name,
+                barangay_code: '',
+                barangay: '',
+            }
+        })
+        handleRemoveErr(client.clientErr, 'city_municipality')
+    }
+
+    const handleSelectBarangay = (code: string, name: string) => {
+        setClient({
+            ...client,
+            clientObj: {
+                ...client.clientObj,
+                barangay_code: code,
+                barangay: name,
+            }
+        })
+        handleRemoveErr(client.clientErr, 'barangay')
+    }
+
     const handleSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
         e.preventDefault()
+        if (status.loader) return
         setStatus({...status, loader: true})
         const {
             validation_errors,
             validation_has_error,
         } = ValidatorV3(fieldValidations, client.clientObj)
         if (validation_has_error) {
-            const timer = setTimeout(() => {
+            validationTimerRef.current = setTimeout(() => {
                 setClient({
                     ...client,
                     clientErr: validation_errors as ClientErr
@@ -214,7 +338,7 @@ const useSaveClient = () => {
                 setStatus({...status, loader: false})
                 return false
             }, 500)
-            return () => clearTimeout(timer)
+            return
         }
 
         // CLIENT CREATION
@@ -222,32 +346,37 @@ const useSaveClient = () => {
             onSuccess: () => {
                 sessionStorage.setItem(
                     'successMessage',
-                    'Your client has been created.'
+                    JSON.stringify({ title: 'Client created', message: 'Client has been created successfully!' })
                 )
                 setStatus({...status, loader: false})
-                if(user.app_type === 'dat'){
-                    router.push('/bookkeeper/clients')
-                }
-                if(user.app_type === 'custom'){
-                    router.push('/bookkeeper/users/clients')
-                }
+                // Rotate the key so a surviving hook instance can't replay it into the next create.
+                setClient(prev => ({
+                    ...prev,
+                    clientObj: { ...prev.clientObj, idempotency_key: crypto.randomUUID() }
+                }))
+                router.push(isUsersTree ? '/bookkeeper/users/clients' : '/bookkeeper/clients')
             },
-            onError: (error) => {
-                console.log(error);
+            onError: (error: any) => {
+                setSubmitError(getErrorToast(error))
                 setStatus(prev => ({ ...prev, loader: false }));
             },
         })
     }
 
+    const clearSubmitError = () => setSubmitError(null)
+
     const handleUpdateSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
         e.preventDefault()
+        if (status.loader) return
+        // Guard against submitting before the existing client data has loaded into the form.
+        if (isLoading) return
         setStatus({...status, loader: true})
         const {
             validation_errors,
             validation_has_error,
         } = ValidatorV3(fieldValidations, client.clientObj)
         if (validation_has_error) {
-            const timer = setTimeout(() => {
+            validationTimerRef.current = setTimeout(() => {
                 setClient({
                     ...client,
                     clientErr: validation_errors as ClientErr
@@ -255,7 +384,7 @@ const useSaveClient = () => {
                 setStatus({...status, loader: false})
                 return false
             }, 500)
-            return () => clearTimeout(timer)
+            return
         }
 
         // CLIENT UPDATE
@@ -265,14 +394,16 @@ const useSaveClient = () => {
                 if (client?.id) {
                     sessionStorage.setItem(
                         'successMessage',
-                        'Your client has been updated.'
+                        JSON.stringify({ title: 'Client updated', message: 'Client has been updated successfully!' })
                     );
                     setStatus({...status, loader: false})
-                    router.push(`/bookkeeper/users/clients/${client.id}`);
+                    router.push(isUsersTree
+                        ? `/bookkeeper/users/clients/${client.id}`
+                        : `/bookkeeper/clients/${client.id}`);
                 }
             },
-            onError: (error) => {
-                console.log(error);
+            onError: (error: any) => {
+                setSubmitError(getErrorToast(error))
                 setStatus(prev => ({ ...prev, loader: false }));
             },
         })
@@ -280,17 +411,21 @@ const useSaveClient = () => {
 
     useEffect(() => {
         if (data && clientID) {
-            const fetchedClient = data
+            const fetchedClient = data as unknown as { tin?: string, representative?: ClientObj['representative'] }
 
             setClient(prev => ({
                 ...prev,
                 clientObj: {
                     ...prev.clientObj,
                     ...fetchedClient,
+                    // Backend stores tin/phone as digits only — reformat with dashes for display/editing.
+                    tin: fetchedClient.tin ? formatTIN(fetchedClient.tin) : '',
                     representative_email:
                         fetchedClient.representative?.email || '',
                     representative_phone:
-                        fetchedClient.representative?.phone_number || '',
+                        fetchedClient.representative?.phone_number
+                            ? formatPhoneNumber(fetchedClient.representative.phone_number)
+                            : '',
                     representative_last_name:
                         fetchedClient.representative?.last_name || '',
                     representative_first_name:
@@ -300,43 +435,82 @@ const useSaveClient = () => {
                 }
             }))
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data, clientID])
 
+    // Redirect to the list with a toast if the client ID 404s instead of rendering blank fields.
     useEffect(() => {
-        const successMessage = sessionStorage.getItem('successMessage');
-        if (successMessage) {
-            setStatus(prev => ({
-                ...prev,
-                message: successMessage
-            }))
+        if (!isError || !clientID) return
 
-            setTimeout(() => {
-                setStatus(prev => ({
-                    ...prev,
-                    message: ''
-                }))
-                sessionStorage.removeItem('successMessage')
-            }, 5000)
+        sessionStorage.setItem(
+            'successMessage',
+            JSON.stringify({
+                title: 'Client not found',
+                message: 'That client doesn\'t exist or you don\'t have access to it.',
+                type: 'error',
+            })
+        )
+
+        if (!isUsersTree) {
+            router.push('/bookkeeper/clients')
+        } else {
+            router.push('/bookkeeper/users/clients')
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isError, clientID])
+
+    useEffect(() => {
+        const stored = sessionStorage.getItem('successMessage')
+        if (stored) {
+            let title = ''
+            let message = stored
+            let type: 'success' | 'error' = 'success'
+            try {
+                const parsed = JSON.parse(stored)
+                title = parsed.title || ''
+                message = parsed.message || stored
+                type = parsed.type === 'error' ? 'error' : 'success'
+            } catch {}
+            setSuccessTitle(title)
+            setToastType(type)
+            setStatus(prev => ({ ...prev, message }))
+            sessionStorage.removeItem('successMessage')
         }
     },[])
+
+    const clearSuccessMessage = () => {
+        setSuccessTitle('')
+        setToastType('success')
+        setStatus(prev => ({ ...prev, message: '' }))
+    }
     return {
         // STATES
         user,
         client,
         status,
         isLoading,
+        submitError,
+        successTitle,
+        toastType,
         clients: dataClient?.clients,
-        
+
         // SET STATES
         setClient,
-        
+
         // HANDLES
         handleBlur,
         handleSubmit,
         handleChange,
         handleResubmit,
-        handleUpdateSubmit
-        
+        validateStep,
+        handleUpdateSubmit,
+        clearSubmitError,
+        clearSuccessMessage,
+        handleSelectRdoCode,
+        handleSelectProvince,
+        handleSelectCityMunicipality,
+        handleSelectBarangay,
+
     }
 }
 
