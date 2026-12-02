@@ -13,7 +13,14 @@ const useQueryClients = () => {
         page: number,
         limit: number,
         filter: { roleId: string[] | number[] },
-        search: string
+        search: string,
+        isActive?: boolean,
+        showAllStatuses?: boolean,
+        classification?: string,
+        createdFrom?: string,
+        createdTo?: string,
+        sortBy?: string | null,
+        sortOrder?: 'asc' | 'desc'
     ) => {
         return useQuery({
             queryKey: [
@@ -21,7 +28,14 @@ const useQueryClients = () => {
                 page,
                 limit,
                 search,
-                (filter?.roleId ?? []).join(',')
+                (filter?.roleId ?? []).join(','),
+                isActive ?? null,
+                showAllStatuses ?? false,
+                classification ?? null,
+                createdFrom ?? null,
+                createdTo ?? null,
+                sortBy ?? null,
+                sortOrder ?? 'desc'
             ],
             queryFn: async () => {
                 const res = await api({
@@ -31,8 +45,13 @@ const useQueryClients = () => {
                         page,
                         search,
                         page_size: limit,
-                        sortOrder: 'DESC',
-                        filter: JSON.stringify(filter)
+                        filter: JSON.stringify(filter),
+                        ...(isActive !== undefined ? { is_active: isActive } : {}),
+                        ...(showAllStatuses !== undefined ? { show_all_statuses: showAllStatuses } : {}),
+                        ...(classification ? { classification } : {}),
+                        ...(createdFrom ? { created_from: createdFrom } : {}),
+                        ...(createdTo ? { created_to: createdTo } : {}),
+                        ...(sortBy ? { sort_by: sortBy, sort_order: sortOrder || 'desc' } : {})
                     }
                 })
 
