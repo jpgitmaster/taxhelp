@@ -10,98 +10,169 @@
 :global(.ant-modal-container){
     @apply p-5!;
 }
+// Full-bleed: cancel out the layout's .appBody padding (px-5 pt-5) so the
+// gradient spans edge-to-edge and sits flush against the top bar, matching
+// the Clients/Audit Trail hero pattern.
+.pageGradient {
+    margin: -20px -20px 0 -20px;
+    padding: 0 20px 2rem 20px;
+    background-color: $white;
+}
+
 .heroBanner {
     @apply flex flex-col lg:flex-row
     justify-between items-center
-    rounded-3xl
-    p-6 md:p-8 lg:p-10
-    gap-10
-    text-white;
+    p-6 md:p-8 lg:px-12 lg:py-10
+    gap-8;
 
-    background: linear-gradient(
-        135deg,
-        #0F4C81,
-        #2F80ED,
-        #56CCF2
-    );
+    position: relative;
+    z-index: 1;
+    margin: 0 -20px 24px -20px;
+    color: $lightBlack;
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: -60px;
+        z-index: -1;
+        pointer-events: none;
+        background: linear-gradient(
+            to bottom,
+            rgba(47, 111, 196, .16) 0%,
+            rgba(99, 179, 237, .07) 55%,
+            rgba($white, 0) 85%
+        );
+    }
 
     .left {
         @apply w-full lg:w-3/5
         text-center lg:text-left;
 
-        .badge {
-            @apply bg-white text-blue-700
-            px-4 py-2 rounded-full
-            text-sm font-semibold
-            inline-block;
+        .heroDescription {
+            color: $darkgray;
+            @apply mt-3
+            text-[15px]
+            leading-7
+            max-w-md
+            mx-auto lg:mx-0;
         }
 
-        h1 {
-            @apply mt-5
-            text-3xl md:text-4xl lg:text-5xl
-            font-bold
-            leading-tight;
+        .featureRow {
+            @apply flex flex-wrap lg:flex-nowrap
+            items-center
+            justify-center lg:justify-start
+            gap-x-7 gap-y-4
+            mt-8;
         }
 
-        p {
-            @apply mt-5
-            text-base md:text-lg
-            leading-7 md:leading-8
-            opacity-90;
-        }
-
-        .features {
-            @apply flex flex-col sm:flex-row
-            gap-3 sm:gap-6
-            mt-8
-            text-sm md:text-base
+        .featureItem {
+            @apply flex items-center gap-2.5
+            text-[13.5px]
             font-semibold
-            justify-center lg:justify-start;
+            whitespace-nowrap;
+            color: #0F172A;
+        }
 
-            > span {
-                @apply inline-flex items-start gap-2 text-[14.5px];
-            }
+        .featureDivider {
+            background-color: rgba(15, 23, 42, .1);
+            @apply hidden lg:block w-px h-6;
+        }
 
-            .check {
-                @apply shrink-0 -m-px;
-                filter: invert(62%) sepia(45%) saturate(6153%)
-                    hue-rotate(87deg) brightness(96%) contrast(89%);
+        .featureIcon {
+            background-color: rgba($btnBlue, .08);
+            color: $btnBlue;
+            @apply inline-flex items-center justify-center
+            w-9 h-9
+            rounded-full
+            shrink-0;
+
+            svg {
+                @apply w-[18px] h-[18px];
             }
         }
     }
 
     .right {
-        @apply w-full lg:w-auto;
+        @apply w-full lg:w-auto
+        flex items-center justify-center lg:justify-end;
+
+        .imageStack {
+            @apply relative
+            w-full
+            max-w-sm
+            mb-6 mt-4
+            lg:w-[22rem];
+        }
+
+        .imageAccent {
+            background: linear-gradient(135deg, $btnBlue, rgba(99, 179, 237, .9));
+            position: absolute;
+            inset: 18px -18px -18px 18px;
+            z-index: 0;
+            @apply rounded-[26px];
+        }
+
+        .imageAccentDots {
+            position: absolute;
+            left: -14px;
+            top: -14px;
+            z-index: 0;
+            width: 72px;
+            height: 72px;
+            background-image: radial-gradient(rgba($btnBlue, .35) 1.6px, transparent 1.6px);
+            background-size: 12px 12px;
+        }
 
         .imageContainer {
             @apply relative
             w-full
-            max-w-md
-            mx-auto
-            h-64 md:h-80 lg:w-95 lg:h-70
-            rounded-[20px]
-            overflow-hidden
-            drop-shadow-2xl;
+            h-52 md:h-60 lg:h-60
+            rounded-[24px]
+            overflow-hidden;
+            z-index: 1;
+            border: 5px solid $white;
+            box-shadow: 0 20px 40px rgba(15, 76, 129, .28);
+
+            &::after {
+                content: '';
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(200deg, rgba(31, 95, 168, .2), transparent 55%);
+                pointer-events: none;
+            }
 
             img {
                 @apply w-full h-full object-cover;
             }
         }
 
-        .btngreen {
-            color: $white;
-            background-color: $border_green;
+        .imageChip {
+            background-color: $white;
+            box-shadow: 0 10px 24px rgba(15, 76, 129, .22);
+            position: absolute;
+            left: -20px;
+            bottom: -18px;
+            z-index: 2;
+            @apply inline-flex items-center gap-2
+            px-3.5 py-2.5
+            rounded-[12px]
+            text-[12px]
+            font-bold
+            whitespace-nowrap;
+            color: $lightBlack;
+        }
 
-            @apply block
-            w-full
-            mt-4
-            text-center
-            cursor-pointer
-            py-3
-            px-5
-            rounded-[10px]
-            text-sm
-            font-semibold;
+        .imageChipIcon {
+            background-color: rgba($border_green, .14);
+            color: $border_green;
+            @apply w-5 h-5
+            rounded-full
+            text-[11px]
+            flex items-center justify-center
+            shrink-0;
         }
     }
 }
@@ -114,7 +185,7 @@
         border: 0;
     }
     &.err{
-        border-color: $red;
+        border: $fieldErrorBorder;
     }
     &.disabled{
         background-color: $gray;
@@ -151,7 +222,7 @@
         }
     }
 }
-.dashboardWrapper {
+.pageGradient {
     @apply mb-5;
     /* CONTENT */
     .contentArea {
@@ -175,7 +246,7 @@
             }
         }
         .scheduleWrapper {
-            @apply flex flex-row gap-6 mt-0;
+            @apply flex flex-row items-start gap-6 mt-0;
             .scheduleBox{
                 @apply w-80;
                 .boxWrapper{
@@ -186,25 +257,73 @@
                     }
                 }
             }
-            .upcomingList {
-                @apply w-1/4 p-4;
-                .button{
-                    @apply w-auto -mt-5 block mb-4 py-1.5;
-                }
-                h3 {
-                    color: $orange;
-                    @apply text-lg font-semibold mb-3 clear-both;
-                }
 
+            /* SIDEBAR */
+            .scheduleSidebar {
+                @apply w-full max-w-74 flex-none flex flex-col gap-4;
+
+                .createScheduleBtn {
+                    border: 0;
+                    transition: background-color .18s ease;
+                    @apply w-full rounded-full normal-case text-[13px] font-semibold tracking-wide py-2.5;
+
+                    &:hover {
+                        background-color: $btnBlueHover;
+                    }
+                }
+            }
+            .sideCard {
+                background-color: $white;
+                border: 1px solid #ececf1;
+                box-shadow: 0 10px 30px rgba(15, 23, 42, .05);
+                @apply rounded-2xl p-5;
+
+                h3 {
+                    color: $darkgray;
+                    letter-spacing: .06em;
+                    @apply text-[11.5px] font-semibold uppercase mb-3;
+                }
+            }
+            .upcomingList {
                 ul {
-                    @apply list-none space-y-2 text-sm text-gray-700;
+                    @apply list-none m-0 p-0 space-y-1;
                     li {
-                        @apply cursor-pointer flex flex-row items-center mb-4;
+                        transition: background-color .15s ease;
+                        @apply cursor-pointer flex flex-row items-start gap-3 rounded-xl py-2 px-2.5 -mx-2.5;
+
+                        &:hover {
+                            background-color: #f6f8fc;
+                        }
                         .categoryColor{
-                            @apply h-2 w-2 rounded-[50%] mr-3;
+                            @apply h-2 w-2 flex-none rounded-[50%] mt-1.5;
+                        }
+                        strong {
+                            color: $lightBlack;
+                            @apply block text-[13px] font-semibold leading-snug;
                         }
                         p{
-                            @apply text-[11px];
+                            color: $darkgray;
+                            @apply text-[11.5px] mt-0.5;
+                        }
+                    }
+                }
+                .emptyNote {
+                    color: $darkgray;
+                    @apply text-[12.5px] m-0;
+                }
+            }
+            /* CATEGORY PILLS */
+            .legends {
+                ul {
+                    @apply flex flex-row flex-wrap gap-2 m-0 p-0 list-none;
+                    li {
+                        background-color: #f6f7fa;
+                        border: 1px solid #ececf1;
+                        color: $lightBlack;
+                        @apply inline-flex flex-row items-center gap-1.5 rounded-full py-1 px-3 text-[11.5px] font-medium;
+
+                        .categoryColor{
+                            @apply h-2 w-2 flex-none rounded-[50%];
                         }
                     }
                 }
@@ -218,68 +337,156 @@
 
             /* CALENDAR */
             .calendarContainer{
-                @apply w-full xl:w-160 flex-none;
+                background-color: $white;
+                border: 1px solid #ececf1;
+                box-shadow: 0 10px 30px rgba(15, 23, 42, .05);
+                @apply flex-1 min-w-0 rounded-2xl p-5 md:p-6;
                 .calender{
                     @apply clear-both w-full;
                 }
+
+                /* Toolbar */
+                :global(.fc .fc-toolbar.fc-header-toolbar){
+                    @apply mb-5 gap-3;
+                }
                 :global(.fc-toolbar-title) {
+                    color: $lightBlack;
+                    @apply text-xl font-semibold tracking-tight;
+                }
+                :global(.fc .fc-button){
+                    background-color: $white !important;
+                    border: 1px solid #e4e7ef !important;
+                    color: $lightBlack !important;
+                    box-shadow: none !important;
+                    transition: background-color .15s ease, border-color .15s ease;
+                    @apply rounded-full capitalize text-[12px] font-medium py-1 px-3;
+
+                    &:hover {
+                        background-color: #f6f8fc !important;
+                        border-color: #d8dce8 !important;
+                    }
+                    &:focus, &:active {
+                        box-shadow: none !important;
+                        outline: none !important;
+                    }
+                }
+                :global(.fc .fc-today-button){
+                    color: $orange !important;
+                    opacity: 1;
+                    @apply font-semibold px-4;
+
+                    &:disabled {
+                        color: $darkgray !important;
+                        opacity: .5;
+                    }
+                }
+                :global(.fc .fc-prev-button), :global(.fc .fc-next-button){
+                    @apply h-8 w-8 p-0 mx-0.5 inline-flex items-center justify-center;
+                }
+                :global(.fc .fc-button .fc-icon){
+                    @apply text-[15px];
+                }
+
+                /* Grid */
+                :global(.fc-theme-standard th), :global(.fc-theme-standard td){
+                    border-color: rgba($blue, .18);
+                }
+                :global(.fc-theme-standard .fc-scrollgrid){
+                    border-color: rgba($blue, .18);
+                }
+                :global(.fc .fc-col-header-cell-cushion){
+                    color: $darkgray;
+                    letter-spacing: .07em;
+                    @apply text-[11px] font-semibold uppercase py-2;
+                }
+                :global(.fc .fc-daygrid-day-number){
+                    color: $lightBlack;
+                    @apply text-[12.5px] p-2;
+                }
+                :global(.fc .fc-day-other .fc-daygrid-day-number){
+                    color: #b7bbc7;
+                }
+                :global(.fc .fc-day-today){
+                    background-color: rgba($blue, .05) !important;
+                }
+                :global(.fc .fc-day-today .fc-daygrid-day-number){
                     color: $blue;
-                    @apply text-2xl font-normal;
+                    @apply font-semibold;
                 }
-                :global(.fc-today-button){
-                    background-color: $orange !important;
-                    @apply py-1 px-5 text-[12px] uppercase border-0 rounded-[10px];
-                }
-                :global(.fc-button-group button){
-                    background-color: $blue !important;
-                    @apply py-0.5 px-5 mx-0.5 text-[12px] uppercase rounded-lg;
-                }
+
+                /* Events */
                 :global(.fc-event) {
-                    background-color: $blue;
-                    @apply text-[11px] rounded-lg;
-                }
-                :global(.fc-theme-standard th){
-                    @apply text-[12px] font-semibold py-px;
+                    border: 0;
+                    @apply text-[11px] rounded-md py-0.5 px-1.5;
                 }
                 :global(.fc-theme-standard td){
                     @apply text-[13px];
                 }
-
-                .legends{
-                    @apply mt-1;
-                    strong{
-                        @apply text-[12px];
-                    }
-                    ul{
-                        @apply flex flex-row mt-1;
-                        li{
-                            @apply text-[11.5px] pr-3 flex flex-row items-center;
-                            .categoryColor{
-                                @apply h-2 w-2 rounded-[50%] mr-1;
-                            }
-                        }
-                    }
-                }
             }
-            
+
         }
     }
 }
+// Restyled to match the landing signup/login modal's look (bold centered
+// underline title, bold block labels over soft bordered inputs, full-width
+// pill submit button) instead of the generic CustomContainer/_forms.scss
+// skin (floating uppercase micro-labels, small rounded-[10px] boxes) used
+// by default elsewhere in the app. Scoped to .addSchedule only — _forms.scss
+// itself is shared app-wide and is left untouched.
 .addSchedule{
     @apply relative;
     .addSchedLbl{
-        color: $blue;
-        font-weight: 500;
-        @apply text-[25px] mt-1 mb-8;
+        color: #071b3b;
+        letter-spacing: -.5px;
+        @apply text-xl font-extrabold text-center mt-1 mb-2;
+
+        &::after{
+            content: '';
+            background-color: $btnBlue;
+            @apply block w-10 h-1 rounded-full mt-2 mb-6 mx-auto;
+        }
     }
-    .actions{
-        @apply float-right w-20 -mt-10;
+    .permanentNote{
+        color: $darkgray;
+        @apply block mt-2 px-1 text-[12px] text-right;
+    }
+    // Edit/View + Delete, as a two-button equal-width row at the bottom of
+    // the modal (was floated top-right next to the title). Blue/orange to
+    // match the app's established action-button color convention.
+    .actionsFoot{
+        @apply flex flex-row gap-2 mt-8 px-1 pb-1;
+
         .action{
-            @apply cursor-pointer;
-            &.edit{
-                @apply relative -top-px;
+            border: 0;
+            background-color: $btnBlue;
+            transition: background-color .15s ease;
+            @apply flex-1 flex flex-row items-center justify-center gap-1.5 cursor-pointer rounded-lg py-2.5 text-[13px] font-semibold;
+
+            span{
+                color: $white;
+            }
+            img{
+                @apply w-4 h-4 brightness-0 invert;
+            }
+            &:hover{
+                background-color: $btnBlueHover;
+            }
+            &.delete{
+                background-color: $orange;
+
+                &:hover{
+                    background-color: $accentOrange;
+                }
+            }
+            &.back{
+                border: 1px solid rgba($gray, .9);
+                background-color: $white;
+
                 span{
-                    @apply m-0;
+                    color: $lightBlack;
+                }
+                &:hover{
+                    background-color: $lightGray;
                 }
             }
         }
@@ -287,14 +494,161 @@
     .schedForm{
         @apply clear-both w-full;
     }
+    // Matches Wizard.module.scss's `input[type=text]:disabled` exactly (same
+    // flat-gray look as the Client View page) since this field renders a dot
+    // + text instead of a plain input, so it can't just use that rule as-is.
+    .viewCategoryValue{
+        background-color: $lightGray;
+        color: $lightBlack;
+        border: none;
+        border-bottom: 1px solid rgba($gray, .9);
+        @apply flex flex-row items-center gap-1.5 rounded-none px-3 py-2.5;
+    }
+    .dot{
+        @apply inline-block h-2.5 w-2.5 rounded-full shrink-0;
+    }
+    .cards{
+        .npt{
+            // _forms.scss's base .npt is `display:flex` (row) because its
+            // default .lbl is `position:absolute` (floats out of flow).
+            // Switching .lbl to `position:static` below put it back INTO
+            // that flex row as a sibling of the input — row, not stacked —
+            // which is what caused the label/input overlap. Force a column
+            // flow here so label-above-input actually stacks. Kept small —
+            // the signup modal's own field spacing is just its grid's
+            // `gap: 14px`, not per-field bottom padding on top of that.
+            @apply pb-2 flex-col items-stretch;
+
+            .lbl{
+                color: #071b3b;
+                position: static;
+                text-transform: none;
+                @apply text-xs font-semibold mb-1.5 block;
+
+                span{
+                    @apply text-[13px] float-none ml-1 mt-0;
+                }
+            }
+            input[type=text], input[type=email], input[type=password], textarea, select{
+                padding: 0 16px;
+                background-color: $white;
+                border: 1px solid rgba($gray, .9);
+                @apply h-10 rounded-lg text-gray-800 text-sm;
+
+                &:disabled{
+                    background-color: $lightGray;
+                    border-color: #e3e9f1;
+                }
+            }
+            textarea{
+                @apply h-auto py-3;
+            }
+            &.err{
+                .errmsg{
+                    color: #dc2626;
+                    position: static;
+                    @apply block text-xs mt-1;
+                }
+                input[type=text], input[type=email], input[type=password], textarea, select{
+                    border-color: #dc2626;
+                }
+            }
+        }
+    }
+    // Schedule date/time pickers restyled to match the plain text/email
+    // inputs exactly (same rounded-lg border, same height) instead of a
+    // rounded-full "pill" — all sit in one row via .timeChipsRow below.
+    // Nested under .addSchedule so the compiled selector outweighs antd's
+    // own .ant-picker rules without !important.
+    .scheduleChips{
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        @apply p-0 m-0 flex-1 min-w-0;
+
+        // Time chips stay narrow (just enough for "10:20am") so the date
+        // chip — the more important field, and the one with more to read —
+        // keeps most of the row's width instead of splitting it evenly.
+        &.timeChip{
+            flex: 0 1 110px;
+        }
+
+        :global(.ant-picker-input){
+            background-color: $white;
+            border: 1px solid rgba($gray, .9);
+            transition: border-color .2s ease, box-shadow .2s ease;
+            @apply h-10 rounded-lg px-4 flex items-center;
+
+            > input{
+                @apply text-sm text-gray-800 cursor-pointer;
+
+                &::placeholder{
+                    color: #94a3b8;
+                }
+            }
+            &:hover{
+                border-color: $darkgray;
+            }
+        }
+        // focus: every chip hints focus, the active chip gets the full ring
+        // (single DatePicker has no -active input, so the hint doubles as
+        // its focus style)
+        &:global(.ant-picker-focused){
+            box-shadow: none;
+
+            :global(.ant-picker-input){
+                border-color: $btnBlueLight;
+            }
+            :global(.ant-picker-input-active){
+                border-color: $btnBlue;
+                box-shadow: 0 0 0 3px rgba(36, 59, 128, .12);
+            }
+        }
+        // the range picker's sliding underline bar doesn't fit this look
+        :global(.ant-picker-active-bar){
+            @apply hidden;
+        }
+        :global(.ant-picker-clear){
+            background: transparent;
+        }
+        // error state (dashboard.scheduleErr.schedule) — kept last so the
+        // red border wins over hover/focus borders above
+        &.chipErr :global(.ant-picker-input){
+            border-color: #dc2626;
+        }
+    }
+    .chipSep{
+        color: #94a3b8;
+        @apply text-sm px-0.5 select-none shrink-0;
+    }
+    .timeChipsRow{
+        @apply flex flex-row flex-wrap items-center gap-2 w-full;
+    }
+    // SearchDropdown's shared trigger is h-9.5 (38px) — bump to the same
+    // 40px used by every other field in this form. !important: the shared
+    // SearchDropdown.module.scss and this module have equal specificity and
+    // uncertain load order.
+    .searchDropdownTrigger{
+        height: 40px !important;
+    }
+    .button.btnblue{
+        background-color: $btnBlue;
+        border: 0;
+        transition: background-color .25s ease;
+        @apply w-full normal-case text-sm font-semibold px-6 py-3 rounded-full mt-2;
+
+        &:hover{
+            background-color: $btnBlueHover;
+        }
+    }
 }
 @media (max-width: 1300px) {
-    .dashboardWrapper{
+    .pageGradient{
         .contentArea{
             .scheduleWrapper{
                 @apply flex-wrap mt-4;
-                .upcomingList{
-                    @apply px-0;
+                .scheduleSidebar{
+                    @apply max-w-full;
                 }
                 .scheduleBox{
                     @apply mt-4 w-full;
@@ -313,7 +667,7 @@
     }
 }
 @media (max-width: 768px) {
-  .dashboardWrapper {
+  .pageGradient {
     @apply px-0;
     .contentArea{
         .statsGrid{
@@ -324,32 +678,22 @@
         }
         .scheduleWrapper{
             @apply flex-col;
-            .upcomingList{
-                @apply px-0 pb-0;
-            }
-            .upcomingList, .calendarContainer, .scheduleBox{
+            .scheduleSidebar, .upcomingList, .calendarContainer, .scheduleBox{
                 @apply w-full;
             }
+            .scheduleSidebar{
+                @apply max-w-full;
+            }
             .calendarContainer{
-                @apply mt-0;
+                @apply mt-0 p-4;
+                :global(.fc .fc-toolbar.fc-header-toolbar){
+                    @apply flex-wrap gap-2 mb-3;
+                }
                 :global(.fc-toolbar-title) {
-                    @apply w-38 relative top-4 text-[20px];
+                    @apply text-[17px];
                 }
                 :global(.fc-event) {
-                    background-color: $blue;
                     @apply text-[10px];
-                }
-                :global(.fc-button), :global(.fc-button-group) {
-                    @apply float-right px-2;
-                }
-                :global(.fc-button-group){
-                    @apply mt-2 px-0 clear-both;
-                }
-                :global(.fc-button-group .fc-button){
-                    @apply px-2.5;
-                }
-                :global(.fc .fc-toolbar.fc-header-toolbar){
-                    @apply mb-3;
                 }
                 :global(.fc-theme-standard td){
                     @apply text-[11px];

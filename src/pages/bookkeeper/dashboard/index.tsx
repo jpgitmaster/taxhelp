@@ -1,31 +1,31 @@
 import dayjs from 'dayjs';
 import Image from 'next/image';
+import { ReactElement } from 'react';
 import { getSession } from 'next-auth/react';
 import FullCalendar from '@fullcalendar/react';
 import scss from './styles/Dashboard.module.scss';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
-import Loader from '@/components/reusables/RotatingLoader';
-import { Modal, DatePicker, Popconfirm, Rate } from 'antd';
+import CMS_Layout from '@/components/layouts/CMS_Layout';
+import PageHeader from '@/components/reusables/PageHeader';
 import { initDashboard } from '@/controllers/dashboard/states';
 import useDashboard from '@/controllers/dashboard/useDashboard';
-import SuccessMessage from '@/components/reusables/SuccessMessage';
-import CustomContainer from '@/components/reusables/CustomContainer'
+import Toast from '@/components/reusables/Toast';
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import { Session, PageProps } from '@/controllers/layouts/types/cms_types';
-import ClientsDropdown from '@/components/pages/bookkeeper/documents/ClientsDropdown'
-import ScheduleCategoryDropdown from '@/components/pages/bookkeeper/dashboard/ScheduleCategoryDropdown';
+import ScheduleFormModal from '@/components/pages/bookkeeper/dashboard/ScheduleFormModal';
+import FeedbackReportModal from '@/components/pages/bookkeeper/dashboard/FeedbackReportModal';
+import type { NextPageWithLayout } from '@/pages/_app';
 
-const { RangePicker } = DatePicker;
-
-const Dashboard_V = () => {
+const Dashboard_V: NextPageWithLayout = () => {
   const {
     // STATES
     doc,
     user,
     review,
     events,
+    upcomingEvents,
     status,
     mounted,
     dashboard,
@@ -36,11 +36,12 @@ const Dashboard_V = () => {
     categorySearch,
     selectedReport,
     categoryLoader,
-    displayClients,
     calendarHeight,
     schedCategories,
     displayCategory,
     isReportModalOpen,
+    successTitle,
+    toastType,
 
     // SET STATES
     setDoc,
@@ -48,12 +49,13 @@ const Dashboard_V = () => {
     setDashboard,
     openEventModal,
     setCategorySearch,
-    setDisplayClients,
     setDisplayCategory,
     setIsReportModalOpen,
-    
+
     // HANDLES
     handleDate,
+    handleTimeFrom,
+    handleTimeTo,
     handleBlur,
     handleToggle,
     handleSubmit,
@@ -61,89 +63,97 @@ const Dashboard_V = () => {
     handleResubmit,
     handleOpenModal,
     handleCloseModal,
+    handleDateClick,
     handleEventClick,
+    // Hidden with the feedback/bug-report section below until it's wired to a real backend feature.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     handleOpenReport,
     handleReviewChange,
     handleSelectClient,
     handleDeleteRecord,
     handleSelectCategory,
+    clearSuccessMessage,
   } = useDashboard()
   const { message, loader } = status
-  const selectedText =
-    (doc.client.registered_name || '') ||
-    (doc.client.first_name
-        ? `${doc.client.first_name} ${doc.client.last_name}`
-        : '');
-
-    const displayText = selectedText +
-    (doc.client.trade_name ? ` - ${doc.client.trade_name}` : '');
   const isPro = user?.subscription?.plan === 'pro'
   return (
-      <div className={scss.dashboardWrapper}>
+      <div className={scss.pageGradient}>
         <div className={scss.heroBanner}>
           <div className={scss.left}>
-              <span className={scss.badge}>
-                  📊 System Dashboard
-              </span>
+              <PageHeader
+                  eyebrow={['Dashboard']}
+                  title='Dashboard'
+                  description='Manage schedules, reports, and user feedback in one place.'
+              />
 
-              <h1>Manage Schedules, Reports & User Feedback in One Place</h1>
-
-              <p>
+              <p className={scss.heroDescription}>
                   Your central control panel for monitoring activities, managing
                   calendar schedules, tracking system issues, and reviewing user
                   feedback in real time.
               </p>
 
-              <div className={scss.features}>
-                  <span>
-                      <Image
-                          src="/svgs/check.svg"
-                          alt="Check"
-                          width={22}
-                          height={22}
-                          unoptimized
-                          className={scss.check}
-                      />
-                      Smart Calendar Scheduling
-                  </span>
+              <div className={scss.featureRow}>
+                  <div className={scss.featureItem}>
+                      <span className={scss.featureIcon}>
+                          <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.75' strokeLinecap='round' strokeLinejoin='round'>
+                              <rect x='3' y='4' width='18' height='18' rx='2' />
+                              <path d='M16 2v4' />
+                              <path d='M8 2v4' />
+                              <path d='M3 10h18' />
+                          </svg>
+                      </span>
+                      <span>Smart Calendar Scheduling</span>
+                  </div>
 
-                  <span>
-                      <Image
-                          src="/svgs/check.svg"
-                          alt="Check"
-                          width={22}
-                          height={22}
-                          unoptimized
-                          className={scss.check}
-                      />
-                      Bug & Issue Reporting
-                  </span>
+                  <span className={scss.featureDivider} />
 
-                  <span>
-                      <Image
-                          src="/svgs/check.svg"
-                          alt="Check"
-                          width={22}
-                          height={22}
-                          unoptimized
-                          className={scss.check}
-                      />
-                      User Feedback Monitoring
-                  </span>
+                  <div className={scss.featureItem}>
+                      <span className={scss.featureIcon}>
+                          <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.75' strokeLinecap='round' strokeLinejoin='round'>
+                              <path d='M12 9v4' />
+                              <path d='M12 17h.01' />
+                              <path d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z' />
+                          </svg>
+                      </span>
+                      <span>Bug &amp; Issue Reporting</span>
+                  </div>
+
+                  <span className={scss.featureDivider} />
+
+                  <div className={scss.featureItem}>
+                      <span className={scss.featureIcon}>
+                          <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.75' strokeLinecap='round' strokeLinejoin='round'>
+                              <path d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z' />
+                          </svg>
+                      </span>
+                      <span>User Feedback Monitoring</span>
+                  </div>
               </div>
           </div>
 
           <div className={scss.right}>
-            <div className={scss.imageContainer}>
-              <Image src='/images/taxhelp_image_.JPG' alt="Manage Schedules, Reports & User Feedback in One Place" width={400} height={200} />
+            <div className={scss.imageStack}>
+              <span className={scss.imageAccent} />
+              <span className={scss.imageAccentDots} />
+              <div className={scss.imageContainer}>
+                <Image src='/images/taxhelp_image_.JPG' alt='Manage Schedules, Reports & User Feedback in One Place' width={400} height={200} />
+              </div>
+              <div className={scss.imageChip}>
+                <span className={scss.imageChipIcon}>✓</span>
+                Always up to date
+              </div>
             </div>
           </div>
       </div>
       
-        {
-          message &&
-          <SuccessMessage message={message} />
-        }
+        <Toast
+          show={!!message}
+          type={toastType}
+          title={successTitle || 'Success'}
+          description={typeof message === 'string' ? message : ''}
+          durationMs={5000}
+          onClose={clearSuccessMessage}
+        />
         <div className={scss.contentArea}>
           {/* STATS */}
           {/* <div className={scss.statsGrid}>
@@ -161,41 +171,70 @@ const Dashboard_V = () => {
             </div>
           </div> */}
           <div className={scss.scheduleWrapper}>
-            {/* UPCOMING SCHEDULES */}
-            <div className={scss.upcomingList}>
-              <button className={scss.button+' '+scss.btnorange} onClick={() => {
+            {/* SIDEBAR: CREATE + UPCOMING SCHEDULES + CATEGORIES */}
+            <aside className={scss.scheduleSidebar}>
+              <button className={scss.button+' '+scss.btnblue+' '+scss.createScheduleBtn} onClick={() => {
                 handleOpenModal()
               }}>
                 + Create Schedule
               </button>
-              <h3>Upcoming Schedules</h3>
-              <ul>
+              <div className={scss.sideCard+' '+scss.upcomingList}>
+                <h3>Upcoming Schedules</h3>
+                <ul>
+                  {
+                    upcomingEvents.map((event: {
+                      id: number
+                      end: string
+                      title: string
+                      start: string
+                      backgroundColor: string
+                    }) =>
+                      <li key={event.id} onClick={() => openEventModal(event)}>
+                        <div  style={{backgroundColor: event.backgroundColor}} className={scss.categoryColor}></div>
+                        <div>
+                          <strong>
+                            {event.title}
+                          </strong>
+                          <p>
+                            {
+                              // event.end is exclusive; subtract a day to get the inclusive last day.
+                              (() => {
+                                const inclusiveEnd = dayjs(event.end).subtract(1, 'day')
+                                return inclusiveEnd.isSame(event.start, 'day')
+                                  ? dayjs(event.start).format('MMMM DD, YYYY')
+                                  : dayjs(event.start).format('MMMM DD, YYYY')+' - '+inclusiveEnd.format('MMMM DD, YYYY')
+                              })()
+                            }
+                          </p>
+                        </div>
+                      </li>
+                    )
+                  }
+                  {/* <li>Accounts Payable - 30 Mar 2026</li>
+                  <li>Meeting - 2 Apr 2026</li>
+                  <li>Filing & Documentation - 23 Apr 2026</li> */}
+                </ul>
                 {
-                  events.map((event: {
-                    id: number
-                    end: string
-                    title: string
-                    start: string
-                    backgroundColor: string
-                  }) =>
-                    <li key={event.id} onClick={() => openEventModal(event)}>
-                      <div  style={{backgroundColor: event.backgroundColor}} className={scss.categoryColor}></div>
-                      <div>
-                        <strong>
-                          {event.title}
-                        </strong>
-                        <p>
-                          {event.start === event.end ? dayjs(event.start).format('MMMMM DD, YYYY') : dayjs(event.start).format('MMMM DD, YYYY')+' - '+dayjs(event.end).format('MMMM DD, YYYY')}
-                        </p>
-                      </div>
-                    </li>
-                  )
+                  !upcomingEvents.length &&
+                  <p className={scss.emptyNote}>No upcoming schedules yet.</p>
                 }
-                {/* <li>Accounts Payable - 30 Mar 2026</li>
-                <li>Meeting - 2 Apr 2026</li>
-                <li>Filing & Documentation - 23 Apr 2026</li> */}
-              </ul>
-            </div>
+              </div>
+              {
+                schedCategories?.length ?
+                <div className={scss.sideCard+' '+scss.legends}>
+                  <h3>Categories</h3>
+                  <ul>
+                    {schedCategories?.map((category: { id: number,  name: string, color: string }) =>
+                      <li key={category.id}>
+                        <div  style={{backgroundColor: category.color}} className={scss.categoryColor}></div>
+                        {category.name}
+                      </li>
+                    )}
+                  </ul>
+                </div>
+                : null
+              }
+            </aside>
             {/* CALENDAR */}
             {
               mounted &&
@@ -208,26 +247,13 @@ const Dashboard_V = () => {
                     editable={true}
                     selectable={true}
                     eventClick={handleEventClick}
+                    dateClick={handleDateClick}
                     contentHeight={calendarHeight}
                   />
-                  {
-                    schedCategories?.length ?
-                    <div className={scss.legends}>
-                      <strong>Legends:</strong>
-                      <ul>
-                        {schedCategories?.map((category: { id: number,  name: string, color: string }) =>
-                          <li key={category.id}>
-                            <div  style={{backgroundColor: category.color}} className={scss.categoryColor}></div>
-                            {category.name}
-                          </li>
-                        )}
-                      </ul>
-                    </div>
-                    : null
-                  }
                 </div>
               </div>
             }
+            {/* FEEDBACK / BUG REPORT — not wired to a real backend feature yet, hidden until implemented.
             <div className={scss.scheduleBox}>
               <div className={scss.feedbackActions}>
                 <button className={scss.button+' '+scss.btnblue}
@@ -277,10 +303,10 @@ const Dashboard_V = () => {
 
               </div>
             </div>
+            */}
           </div>
         </div>
-        <Modal
-          footer={null}
+        <ScheduleFormModal
           open={isModalOpen}
           onCancel={() => {
               handleCloseModal()
@@ -290,333 +316,54 @@ const Dashboard_V = () => {
                   id: null,
                   name: '',
                   color: ''
+                },
+                client: {
+                  id: null,
+                  last_name: '',
+                  first_name: '',
+                  trade_name: '',
+                  registered_name: '',
                 }
               })
               setDashboard(initDashboard)
           }}
-        >
-          <div className={scss.addSchedule}>
-            <h3 className={scss.addSchedLbl}>
-              {!dashboard.scheduleObj.id ? 'Add' : isEditMode ? 'Edit' : 'View'}  Schedule
-            </h3>
-            {
-              dashboard.scheduleObj.id &&
-              <div className={scss.actions}>
-                {
-                  !isEditMode ?
-                  <button type='button' className={scss.action+' '+scss.edit}
-                    onClick={() => setIsEditMode(true)}
-                  >
-                      <Image src='/svgs/edit.svg' alt='Edit' priority width={20} height={20} unoptimized={true} />
-                      <span>
-                          Edit
-                      </span>
-                  </button>
-                  :
-                  <button type='button' className={scss.action+' '+scss.edit}
-                    onClick={() => setIsEditMode(false)}
-                  >
-                      <Image src='/svgs/eyecon_check.svg' alt='View' priority width={20} height={20} unoptimized={true} />
-                      <span>
-                          View
-                      </span>
-                  </button>
-                }
-                <Popconfirm
-                  title="Delete the record"
-                  description="Are you sure to delete this schedule?"
-                  onConfirm={() => handleDeleteRecord(Number(dashboard.scheduleObj.id))}
-                  // onCancel={() => handleToggleDelete(Number(record.id))}
-                  okText="Yes"
-                  cancelText="No"
-                >
-                  <button type='button'
-                    // onClick={() => handleToggleDelete(Number(record.id))}
-                    className={scss.action+' '+scss.delete}>
-                      <Image src='/svgs/delete.svg' alt='Delete' priority width={18} height={18} unoptimized={true} />
-                      <span>
-                          Delete
-                      </span>
-                  </button>
-                </Popconfirm>
-              </div>
-            }
-            <form onSubmit={handleSubmit} className={scss.schedForm}>
-              { loader && <Loader scss={scss} position='absolute' />}
-              <div className={scss.cards}>
-                <CustomContainer
-                  scss={scss}
-                  width={100}
-                  required={true}
-                  label='Title'
-                  labelFor='title'
-                  err={dashboard.scheduleErr.title as string}
-                >
-                  <input
-                    type='text'
-                    id='title'
-                    name='title'
-                    value={dashboard.scheduleObj.title}
-                    readOnly={(dashboard.scheduleObj.id && !isEditMode) ? true : false}
-                    className={(dashboard.scheduleObj.id && !isEditMode) ? scss.lblContent : ''}
-                    onKeyUp={handleBlur}
-                    onChange={handleChange}
-                  />
-                </CustomContainer>
-                <CustomContainer
-                  scss={scss}
-                  width={50}
-                  required={true}
-                  label='Schedule'
-                  labelFor='schedule'
-                  err={dashboard.scheduleErr.schedule as string}
-                >
-                  {
-                    (dashboard.scheduleObj.id && !isEditMode) ? (
-                      <input
-                        type='text'
-                        id='schedule'
-                        name='schedule'
-                        value={
-                          dashboard.scheduleObj.schedule?.[0]?.format('MM/DD/YYYY') +
-                          ' - ' +
-                          dashboard.scheduleObj.schedule?.[1]?.format('MM/DD/YYYY')
-                        }
-                        readOnly={true}
-                        className={scss.lblContent}
-                      />
-                    ) : isPro ? (
-                      <RangePicker
-                        suffixIcon={''}
-                        onChange={handleDate}
-                        value={dashboard.scheduleObj.schedule}
-                        disabledDate={(current) => {
-                          return current && current < dayjs().startOf('day');
-                        }}
-                        style={{
-                          border: dashboard.scheduleErr.schedule
-                            ? '1px solid #F00'
-                            : '1px solid #D9D9D9',
-                          margin: 0
-                        }}
-                      />
-                    ) : (
-                      <DatePicker
-                        suffixIcon={''}
-                        onChange={(date) => {
-                          handleDate([date, date])
-                        }}
-                        value={dashboard.scheduleObj.schedule?.[0]}
-                        disabledDate={(current) => {
-                          return current && current < dayjs().startOf('day');
-                        }}
-                        style={{
-                          width: '100%',
-                          border: dashboard.scheduleErr.schedule
-                            ? '1px solid #F00'
-                            : '1px solid #D9D9D9',
-                          margin: 0
-                        }}
-                      />
-                    )
-                  }
-                </CustomContainer>
-                <CustomContainer
-                  scss={scss}
-                  width={50}
-                  required={true}
-                  label='Category'
-                  labelFor='category'
-                  err={dashboard.scheduleErr.category as string}
-                >
-                  {
-                    (dashboard.scheduleObj.id && !isEditMode) ?
-                    <>
-                      <div style={{
-                          backgroundColor: doc.selectedCategory.color,
-                          height: '10px', width: '10px',
-                          borderRadius: '50%', position: 'absolute',
-                          right: 0, top: '15px'
-                      }}></div>
-                      <input
-                        type='text'
-                        id='category'
-                        name='category'
-                        value={doc.selectedCategory.name}
-                        readOnly={dashboard.scheduleObj.id ? true : false}
-                        className={dashboard.scheduleObj.id ? scss.lblContent : ''}
-                      />
-                    </>
-                    :
-                    <ScheduleCategoryDropdown
-                      doc={doc}
-                      categorySearch={categorySearch}
-                      categoryLoader={categoryLoader}
-                      displayCategory={displayCategory}
-                      schedCategories={schedCategories}
-                      err={dashboard.scheduleErr.category ? true : false}
-                      setCategorySearch={setCategorySearch}
-                      setDisplayCategory={setDisplayCategory}
-
-                      handleToggle={handleToggle}
-                      handleSelectCategory={handleSelectCategory}
-                    />
-                  }
-                </CustomContainer>
-                <CustomContainer
-                  scss={scss}
-                  width={100}
-                  label='Client'
-                  labelFor='client'
-                  err={dashboard.scheduleErr.client as string}
-                >
-                  {
-                    (dashboard.scheduleObj.id && !isEditMode) ?
-                      <input
-                        id='client'
-                        type='text'
-                        value={displayText}
-                        readOnly={dashboard.scheduleObj.id ? true : false}
-                        className={dashboard.scheduleObj.id ? scss.lblContent : ''}
-                      />
-                      :
-                      <ClientsDropdown
-                        doc={doc}
-                        clients={clientArr}
-                        loader={clientLoader}
-                        displayClients={displayClients}
-                        setDisplayClients={setDisplayClients}
-
-                        handleChange={handleChange}
-                        handleToggle={handleToggle}
-                        handleSelectClient={handleSelectClient}
-                      />
-                  }
-                </CustomContainer>
-                <CustomContainer
-                  scss={scss}
-                  width={100}
-                  label='Agenda'
-                  labelFor='description'
-                  err={dashboard.scheduleErr.description as string}
-                >
-                  {
-                    (dashboard.scheduleObj.id && !isEditMode) ?
-                    <textarea
-                      id='description'
-                      name='description'
-                      style={{minHeight: '100px'}}
-                      value={dashboard.scheduleObj.description}
-                      readOnly={dashboard.scheduleObj.id ? true : false}
-                      className={dashboard.scheduleObj.id ? scss.lblContent : ''}
-                    />
-                    :
-                    <textarea
-                      id='description'
-                      name='description'
-                      maxLength={1000}
-                      style={{minHeight: '100px'}}
-                      value={dashboard.scheduleObj.description}
-                      onKeyUp={handleBlur}
-                      onChange={handleChange}
-                    />
-                  }
-                </CustomContainer>
-              </div>
-              {
-                
-                (!dashboard.scheduleObj.id || isEditMode) &&
-                <button type='submit' className={scss.button+' '+scss.btnblue} style={{display: 'block', maxWidth: '300px', margin: '-10px auto 30px'}} onKeyDown={handleResubmit}>
-                  Save Schedule
-                </button>
-              }
-            </form>
-          </div>
-        </Modal>
-        <Modal
+          dashboard={dashboard}
+          isEditMode={isEditMode}
+          setIsEditMode={setIsEditMode}
+          isPro={isPro}
+          loader={loader}
+          doc={doc}
+          clientArr={clientArr}
+          clientLoader={clientLoader}
+          categorySearch={categorySearch}
+          categoryLoader={categoryLoader}
+          displayCategory={displayCategory}
+          schedCategories={schedCategories}
+          setCategorySearch={setCategorySearch}
+          setDisplayCategory={setDisplayCategory}
+          handleBlur={handleBlur}
+          handleChange={handleChange}
+          handleResubmit={handleResubmit}
+          handleSubmit={handleSubmit}
+          handleDate={handleDate}
+          handleTimeFrom={handleTimeFrom}
+          handleTimeTo={handleTimeTo}
+          handleToggle={handleToggle}
+          handleSelectClient={handleSelectClient}
+          handleSelectCategory={handleSelectCategory}
+          handleDeleteRecord={handleDeleteRecord}
+        />
+        <FeedbackReportModal
           open={isReportModalOpen}
-          footer={null}
           onCancel={() => setIsReportModalOpen(false)}
-        >
-          <div className={scss.addSchedule}>
-            <h3 className={scss.addSchedLbl}>
-              {selectedReport.review_type === 'bug'
-              ? 'Bug Report'
-              : 'Add Feedback'}
-            </h3>
-          </div>
-          <form onSubmit={handleSubmit} className={scss.schedForm}>
-            { loader && <Loader scss={scss} position='absolute' />}
-            <div className={scss.cards}>
-              {
-                selectedReport.review_type === 'feedback' &&
-                <CustomContainer
-                  scss={scss}
-                  width={100}
-                  label='Rate'
-                >
-                  <Rate />
-                </CustomContainer>
-              }
-              {
-                selectedReport.review_type === 'bug' &&
-                <div className={scss.customFile+' '+scss.card+' '+scss.w100}>
-                  <div className={scss.customFileUpload}>
-                      <label className={scss.customFile}>
-                          <input
-                              name="file"
-                              type="file"
-                              // onChange={handleFileChange}
-                          />
-                          <div className={scss.empty_image}>
-                              <Image
-                                  src="/svgs/reports.svg"
-                                  alt="Empty Image"
-                                  width={26}
-                                  height={26}
-                                  unoptimized
-                              />
-                          </div>
-                          <>
-                              <p>Browse or upload your file here</p>
-                              <span>
-                                  Supported formats: .jpg, .png<br />
-                                  Maximum file size: 5 MB
-                              </span>
-                          </>
-                      </label>
-                  </div>
-                </div>
-              }
-              <CustomContainer
-                scss={scss}
-                width={100}
-                required={true}
-                label={selectedReport.review_type === 'bug'
-                  ? 'Bug Description'
-                  : 'Feedback'}
-                labelFor='description'
-                err={dashboard.scheduleErr.title as string}
-              >
-                <textarea
-                  id='description'
-                  maxLength={1000}
-                  name='description'
-                  onKeyUp={handleBlur}
-                  onChange={handleReviewChange}
-                  value={review.description}
-                  style={{minHeight: '100px'}}
-                  
-                />
-              </CustomContainer>
-            </div>
-            <button type='submit' className={scss.button+' '+scss.btnblue} style={{display: 'block', maxWidth: '300px', margin: '-10px auto 30px'}} onKeyDown={handleResubmit}>
-              Submit {selectedReport.review_type === 'bug'
-                  ? 'Bug Report'
-                  : 'Feedback'}
-            </button>
-          </form>
-        </Modal>
+          loader={loader}
+          selectedReport={selectedReport}
+          review={review}
+          handleBlur={handleBlur}
+          handleReviewChange={handleReviewChange}
+          handleResubmit={handleResubmit}
+          handleSubmit={handleSubmit}
+        />
       </div>
   )
 }
@@ -635,4 +382,6 @@ export const getServerSideProps: GetServerSideProps<PageProps> = async (context:
     props: { session }
   }
 }
+
+Dashboard_V.getLayout = (page: ReactElement) => <CMS_Layout spacious>{page}</CMS_Layout>;
 export default Dashboard_V;
