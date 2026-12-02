@@ -36,12 +36,23 @@ interface DatRecord {
     tax_rate?: number
     amount_of_tax_withheld?: number
 }
+// Backend error shapes vary: TaxHelpException → errors.message, 422 validation → errors.<field>,
+// 429 rate limiter → no `errors` key at all. `error.errors.message` alone breaks on the latter two.
 interface ApiError {
-  success: boolean;
-  errors: {
-    message: string;
-  };
-}interface Payload {
+  success?: boolean;
+  message?: string;
+  errors?: Record<string, string>;
+}
+
+// Picks a displayable message regardless of which of the above shapes the
+// backend actually returned.
+export const extractApiErrorMessage = (error: ApiError, fallback = 'Something went wrong. Please try again.') =>
+  error.errors?.message
+  ?? error.message
+  ?? Object.values(error.errors ?? {})[0]
+  ?? fallback
+
+interface Payload {
     client_id: number
     month: number
     year: number
