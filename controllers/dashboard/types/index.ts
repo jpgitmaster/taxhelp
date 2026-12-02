@@ -19,6 +19,9 @@ interface ScheduleObj{
   schedule_date_to: string
   schedule_date_from: string
   schedule: [Dayjs | null, Dayjs | null] | null
+  timeFrom: Dayjs | null
+  timeTo: Dayjs | null
+  idempotency_key?: string
 }
 
 type ScheduleErr = {
@@ -27,6 +30,8 @@ type ScheduleErr = {
   description: string
   endDateTime: string
   startDateTime: string
+  timeFrom: string
+  timeTo: string
 };
 
 interface Dashboard{

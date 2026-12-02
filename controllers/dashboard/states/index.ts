@@ -11,6 +11,8 @@ const initScheduleObj = {
     schedule: null,
     schedule_date_to: '',
     schedule_date_from: '',
+    timeFrom: null,
+    timeTo: null,
 }
 const initDashboard = {
     scheduleArr: [],
@@ -20,7 +22,9 @@ const initDashboard = {
         category: '',
         description: '',
         endDateTime: '',
-        startDateTime: ''
+        startDateTime: '',
+        timeFrom: '',
+        timeTo: ''
     },
     totalSchedules: 0,
     scheduleObj: initScheduleObj,
