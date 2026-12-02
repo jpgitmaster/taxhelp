@@ -385,18 +385,21 @@ body, html{
             }
         }
         .appBody{
-            @apply p-5 pt-2.5 flex-1 overflow-y-auto overflow-x-hidden;
+            @apply px-5 pt-2.5 flex-1 overflow-y-auto overflow-x-hidden;
 
             &.appBodySpacious{
-                @apply pt-5 pb-15;
+                @apply pt-5;
+                .appBodyContent{
+                    @apply pb-15;
+                }
             }
         }
         .appBodyContent{
-            @apply min-h-full;
+            @apply min-h-full pb-5;
         }
         .appFooter{
             background-color: #eaf2ff;
-            @apply text-sm px-10 py-8 mt-10 -mx-5 -mb-5;
+            @apply text-sm px-10 py-8 mt-10 -mx-5;
             .appFooterTop{
                 gap: clamp(24px, 4vw, 48px);
                 @apply max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4;

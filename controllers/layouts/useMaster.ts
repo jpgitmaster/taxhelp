@@ -29,7 +29,16 @@ const useMaster = () => {
 
     const isRouteActive = (url?: string) => {
         if (!url) return false
-        return pathname === url || pathname.startsWith(`${url}/`)
+        // Links can carry a query string; pathname never does, so compare the path portion only.
+        const path = url.split('?')[0]
+        if (pathname === path || pathname.startsWith(`${path}/`)) return true
+
+        if (path.endsWith('/manual')) {
+            const base = path.slice(0, -'/manual'.length)
+            return pathname === base || pathname.startsWith(`${base}/`)
+        }
+
+        return false
     }
 
     const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -162,10 +171,23 @@ const useMaster = () => {
         const activeChild = activeParent?.children?.find(child => child.active)
 
         if (activeParent) {
-            const items = [
+            const items: { label: string, url?: string }[] = [
                 { label: activeParent.name, url: activeParent.url },
                 ...(activeChild ? [{ label: activeChild.name, url: activeChild.url }] : []),
             ]
+
+            if (pathname?.startsWith('/bookkeeper/books_of_accounts/sales/add')) {
+                items.push({ label: 'Add', url: undefined })
+            } else if (pathname?.startsWith('/bookkeeper/books_of_accounts/sales/view')) {
+                items.push({ label: 'View', url: undefined })
+            } else if (pathname?.startsWith('/bookkeeper/users/clients/add_client')) {
+                items.push({ label: 'Create', url: undefined })
+            } else if (pathname?.match(/^\/bookkeeper\/users\/clients\/[^/]+\/edit/)) {
+                items.push({ label: 'Edit', url: undefined })
+            } else if (pathname?.match(/^\/bookkeeper\/users\/clients\/[^/]+$/)) {
+                items.push({ label: 'View', url: undefined })
+            }
+
             return { icon: `/svgs/master/${activeParent.icon}`, items }
         }
 
