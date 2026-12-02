@@ -58,10 +58,13 @@ const useMutationSchedules = () => {
                     schedule_date_to: endDate,
                     client_id: schedule.client_id,
                     schedule_date_from: startDate,
+                    schedule_time_from: schedule.timeFrom?.format('HH:mm:ss'),
+                    schedule_time_to: schedule.timeTo?.format('HH:mm:ss'),
                     category_id: schedule.category.id,
                     description: schedule.description,
                     category_name: schedule.category.name,
                     category_color: schedule.category.color,
+                    idempotency_key: schedule.idempotency_key,
                 })
 
                 return res.data
@@ -114,6 +117,8 @@ const useMutationSchedules = () => {
                         schedule_date_to: endDate,
                         client_id: schedule.client_id,
                         schedule_date_from: startDate,
+                        schedule_time_from: schedule.timeFrom?.format('HH:mm:ss'),
+                        schedule_time_to: schedule.timeTo?.format('HH:mm:ss'),
                         category_id: schedule.category.id,
                         description: schedule.description,
                         category_name: schedule.category.name,
