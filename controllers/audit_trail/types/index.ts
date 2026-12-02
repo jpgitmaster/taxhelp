@@ -10,7 +10,6 @@ interface AuditLogObj {
 
 interface AuditLogTableRow {
   id: number
-  no: number
   action: string
   resource_type: string
   description: string
