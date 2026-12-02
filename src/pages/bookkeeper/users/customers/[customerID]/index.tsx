@@ -1,277 +1,173 @@
 import Link from 'next/link'
-import Image from 'next/image'
-import scss from './../styles/Customers.module.scss'
+import { Collapse } from 'antd'
+import { useRouter } from 'next/router'
+import { ReactElement } from 'react'
 import { signOut, getSession } from 'next-auth/react'
+import CMS_Layout from '@/components/layouts/CMS_Layout'
+import PageHeader from '@/components/reusables/PageHeader'
 import Loader from '@/components/reusables/RotatingLoader'
-import CustomContainer from '@/components/reusables/CustomContainer'
+import Toast from '@/components/reusables/Toast'
 import useSaveCustomer from '@/controllers/customers/useSaveCustomer'
+import SectionHeader from '@/components/reusables/SectionHeader'
+import WizardField from '@/components/pages/bookkeeper/sales/wizard/WizardField'
+import wizardScss from '@/components/pages/bookkeeper/sales/wizard/styles/Wizard.module.scss'
+import scss from './../styles/Customers.module.scss'
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { Session, PageProps } from '@/controllers/layouts/types/cms_types'
+import type { NextPageWithLayout } from '@/pages/_app'
 
-const Customer_V = () => {
-  const {
-    status,
-    customer,
+const ViewCustomer_V: NextPageWithLayout = () => {
+    const {
+      customer,
+      status,
+      isLoading,
+      successTitle,
 
-    handleBlur,
-    handleChange,
-  } = useSaveCustomer()
-  const { loader } = status
-  return (
-      <div className={scss.viewClient}>
-        { loader && <Loader scss={scss} position='absolute' />}
-        <Link href={`/bookkeeper/users/customers/${customer.customerObj.id}/edit`} className={scss.editLink}>
-          <Image src='/svgs/edit.svg' alt='Edit Details' priority width={20} height={20} unoptimized={true} />
-          Edit Details
-        </Link>
-        <div className={scss.cards}>
-          <div className={scss.card+' '+scss.w100}>
-            <div className={scss.box+' '+scss.view}>
-              <div className={scss.boxTitle}>
-                Customer Details
-              </div>
-              <div className={scss.boxDetails}>
-                <div className={scss.avatar}>
-                  <Image src='/svgs/building.svg' alt='Company' priority width={20} height={20} unoptimized={true} />
-                </div>
-                <div className={scss.companyDetails}>
-                  <div className={scss.cards}>
-                    <CustomContainer
-                      scss={scss}
-                      width={50}
-                      required={true}
-                      labelFor='classification'
-                      label='Taxpayer Classification'
-                      err={customer.customerErr.classification as string}
-                    >
-                      <input
-                        readOnly
-                        type='text'
-                        id='classification'
-                        name='classification'
-                        onKeyUp={handleBlur}
-                        onChange={handleChange}
-                        className={scss.lblContent}
-                        value={customer.customerObj.classification}
-                      />
-                    </CustomContainer>
-                    <CustomContainer
-                      scss={scss}
-                      width={50}
-                      required={true}
-                      label='TIN No.'
-                      labelFor='tin'
-                      err={customer.customerErr.tin as string}
-                    >
-                      <input
-                        readOnly
-                        id='tin'
-                        type='text'
-                        name='tin'
-                        onChange={handleChange}
-                        placeholder="000-000-000"
-                        className={scss.lblContent}
-                        value={customer.customerObj.tin}
-                      />
-                    </CustomContainer>
-                    {
-                      customer.customerObj.classification === 'NON-INDIVIDUAL' &&
-                      <CustomContainer
-                        scss={scss}
-                        width={100}
-                        label='Registered Name'
-                        labelFor='registered_name'
-                        err={customer.customerErr.registered_name as string}
-                        required={customer.customerObj.classification === 'NON-INDIVIDUAL' ? true : false}
-                      >
-                        <input
-                          readOnly
-                          type='text'
-                          id='registered_name'
-                          name='registered_name'
-                          onChange={handleChange}
-                          className={scss.lblContent}
-                          value={customer.customerObj.registered_name}
-                        />
-                      </CustomContainer>
-                    }
-                    {
-                      customer.customerObj.classification === 'INDIVIDUAL' &&
-                      <>
-                        <CustomContainer
-                          scss={scss}
-                          width={33}
-                          label="First Name"
-                          labelFor='first_name'
-                          err={customer.customerErr.first_name as string}
-                          required={customer.customerObj.classification === 'INDIVIDUAL' ? true : false}
-                        >
-                          <input
-                            readOnly
-                            type='text'
-                            id='first_name'
-                            name='first_name'
-                            placeholder='Andres'
-                            onChange={handleChange}
-                            className={scss.lblContent}
-                            value={customer.customerObj.first_name}
-                          />
-                        </CustomContainer>
-                        <CustomContainer
-                          scss={scss}
-                          width={33}
-                          label="Middle Name"
-                          labelFor='middle_name'
-                          err={customer.customerErr.middle_name as string}
-                        >
-                          <input
-                            readOnly
-                            type='text'
-                            id='middle_name'
-                            name='middle_name'
-                            placeholder='de Castro'
-                            onChange={handleChange}
-                            className={scss.lblContent}
-                            value={customer.customerObj.middle_name}
-                          />
-                        </CustomContainer>
-                        <CustomContainer
-                          scss={scss}
-                          width={33}
-                          label="Last Name"
-                          labelFor='last_name'
-                          err={customer.customerErr.last_name as string}
-                          required={customer.customerObj.classification === 'INDIVIDUAL' ? true : false}
-                        >
-                          <input
-                            readOnly
-                            type='text'
-                            id='last_name'
-                            name='last_name'
-                            placeholder='Bonifacio'
-                            onChange={handleChange}
-                            className={scss.lblContent}
-                            value={customer.customerObj.last_name}
-                          />
-                        </CustomContainer>
-                      </>
-                    }
-                    <CustomContainer
-                      scss={scss}
-                      width={100}
-                      label='Trade Name'
-                      labelFor='trade_name'
-                      err={customer.customerErr.trade_name as string}
-                    >
-                      <input
-                        readOnly
-                        type='text'
-                        id='trade_name'
-                        name='trade_name'
-                        onChange={handleChange}
-                        className={scss.lblContent}
-                        value={customer.customerObj.trade_name}
-                      />
-                    </CustomContainer>
-                    <CustomContainer
-                      scss={scss}
-                      width={50}
-                      label='Phone Number'
-                      labelFor='phone_number'
-                      err={customer.customerErr.phone_number as string}
-                    >
-                      <input
-                        readOnly
-                        type='text'
-                        id='phone_number'
-                        name='phone_number'
-                        onChange={handleChange}
-                        className={scss.lblContent}
-                        placeholder='(+63)926-123-4567'
-                        value={customer.customerObj.phone_number}
-                      />
-                    </CustomContainer>
-                    <CustomContainer
-                      scss={scss}
-                      width={50}
-                      label='Email'
-                      labelFor='email'
-                      err={customer.customerErr.email as string}
-                    >
-                      <input
-                        readOnly
-                        type='text'
-                        id='email'
-                        name='email'
-                        onChange={handleChange}
-                        className={scss.lblContent}
-                        value={customer.customerObj.email}
-                        placeholder='yourname@yourcompany.com'
-                      />
-                    </CustomContainer>
-                    <CustomContainer
-                      required
-                      width={40}
-                      scss={scss}
-                      label='First Address'
-                      labelFor='first_address'
-                      err={customer.customerErr.first_address as string}
-                    >
-                      <input
-                        readOnly
-                        type='text'
-                        id='first_address'
-                        name='first_address'
-                        onChange={handleChange}
-                        className={scss.lblContent}
-                        placeholder='Substreet, Street, Barangay'
-                        value={customer.customerObj.first_address}
-                      />
-                    </CustomContainer>
-                    <CustomContainer
-                      required
-                      width={40}
-                      scss={scss}
-                      label='Second Address'
-                      labelFor='second_address'
-                      err={customer.customerErr.second_address as string}
-                    >
-                      <input
-                        type='text'
-                        id='second_address'
-                        name='second_address'
-                        onChange={handleChange}
-                        className={scss.lblContent}
-                        placeholder='District / Municipality, City / Province'
-                        value={customer.customerObj.second_address}
-                      />
-                    </CustomContainer>
-                    <CustomContainer
-                      required
-                      width={20}
-                      scss={scss}
-                      label='Postal Code'
-                      labelFor='postal_code'
-                      err={customer.customerErr.postal_code as string}
-                    >
-                      <input
-                        type='text'
-                        id='postal_code'
-                        name='postal_code'
-                        onChange={handleChange}
-                        className={scss.lblContent}
-                        value={customer.customerObj.postal_code}
-                      />
-                    </CustomContainer>
-                  </div>
-                </div>
-              </div>
-            </div>
+      clearSuccessMessage,
+    } = useSaveCustomer()
+    const { message, loader } = status
+    const isIndividual = customer.customerObj.classification === 'INDIVIDUAL'
+    const router = useRouter()
+
+    const handleBack = () => {
+        router.push('/bookkeeper/users/customers')
+    }
+
+    return (
+      <div>
+        <Toast
+          show={!!message}
+          type='success'
+          title={successTitle || 'Success'}
+          description={typeof message === 'string' ? message : ''}
+          durationMs={5000}
+          onClose={clearSuccessMessage}
+        />
+
+        <PageHeader
+          eyebrow={['Users', 'Customers', 'View']}
+          title={customer.customerObj.registered_name || [customer.customerObj.first_name, customer.customerObj.last_name].filter(Boolean).join(' ') || 'Customer'}
+          description='Review this customer&apos;s taxpayer and address information.'
+        />
+
+        <div className={wizardScss.wizard}>
+          {(loader || isLoading) && <Loader scss={scss} position='absolute' />}
+
+          <div className={wizardScss.summaryCard}>
+            <Collapse
+              ghost
+              defaultActiveKey={['customer']}
+              expandIconPosition='end'
+              items={[
+                {
+                  key: 'customer',
+                  label: (
+                    <div className={wizardScss.summaryHeader}>
+                      <span className={wizardScss.summaryIcon}>1</span>
+                      <strong>Customer Details</strong>
+                    </div>
+                  ),
+                  children: (
+                    <>
+                      <div className={wizardScss.fieldGrid}>
+                        <WizardField span={6} label='Taxpayer Classification'>
+                          <input type='text' readOnly disabled style={{ textTransform: 'capitalize' }} value={customer.customerObj.classification?.toLowerCase()} />
+                        </WizardField>
+                        <WizardField span={6} label='TIN No.'>
+                          <input type='text' readOnly disabled value={customer.customerObj.tin} />
+                        </WizardField>
+                      </div>
+
+                      <div className={wizardScss.fieldGrid}>
+                        {!isIndividual ? (
+                          <WizardField span={12} label='Registered Name'>
+                            <input type='text' readOnly disabled value={customer.customerObj.registered_name} />
+                          </WizardField>
+                        ) : (
+                          <>
+                            <WizardField span={4} label='First Name'>
+                              <input type='text' readOnly disabled value={customer.customerObj.first_name} />
+                            </WizardField>
+                            <WizardField span={4} label='Middle Name'>
+                              <input type='text' readOnly disabled value={customer.customerObj.middle_name} />
+                            </WizardField>
+                            <WizardField span={4} label='Last Name'>
+                              <input type='text' readOnly disabled value={customer.customerObj.last_name} />
+                            </WizardField>
+                          </>
+                        )}
+                      </div>
+
+                      <div className={wizardScss.fieldGrid}>
+                        <WizardField span={12} label='Trade Name'>
+                          <input type='text' readOnly disabled value={customer.customerObj.trade_name} />
+                        </WizardField>
+                      </div>
+
+                      <div className={wizardScss.fieldGrid}>
+                        <WizardField span={6} label='Phone Number'>
+                          <input type='text' readOnly disabled value={customer.customerObj.phone_number} />
+                        </WizardField>
+                        <WizardField span={6} label='Email'>
+                          <input type='text' readOnly disabled value={customer.customerObj.email} />
+                        </WizardField>
+                      </div>
+
+                      <hr className={wizardScss.divider} />
+
+                      <SectionHeader title='Address Details' />
+                      <div className={wizardScss.fieldGrid}>
+                        <WizardField span={4} label='Sub-street / Unit'>
+                          <input type='text' readOnly disabled value={customer.customerObj.substreet} />
+                        </WizardField>
+                        <WizardField span={4} label='Street'>
+                          <input type='text' readOnly disabled value={customer.customerObj.street} />
+                        </WizardField>
+                        <WizardField span={4} label='Barangay'>
+                          <input type='text' readOnly disabled value={customer.customerObj.barangay} />
+                        </WizardField>
+                      </div>
+                      <div className={wizardScss.fieldGrid}>
+                        <WizardField span={4} label='City / Municipality'>
+                          <input type='text' readOnly disabled value={customer.customerObj.city_municipality} />
+                        </WizardField>
+                        <WizardField span={4} label='Province'>
+                          <input type='text' readOnly disabled value={customer.customerObj.province} />
+                        </WizardField>
+                        <WizardField span={4} label='Postal Code'>
+                          <input type='text' readOnly disabled value={customer.customerObj.postal_code} />
+                        </WizardField>
+                      </div>
+                      <div className={wizardScss.fieldGrid}>
+                        <WizardField span={6} label='First Address'>
+                          <input type='text' readOnly disabled value={customer.customerObj.first_address} />
+                        </WizardField>
+                        <WizardField span={6} label='Second Address'>
+                          <input type='text' readOnly disabled value={customer.customerObj.second_address} />
+                        </WizardField>
+                      </div>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          </div>
+
+          <div className={wizardScss.navRow}>
+            <button type='button' className={wizardScss.navBtn + ' ' + wizardScss.secondary} onClick={handleBack}>
+              ← Back
+            </button>
+            <Link href={`/bookkeeper/users/customers/${customer.customerObj.id}/edit`} className={wizardScss.navBtn + ' ' + wizardScss.primary}>
+              Edit Details
+            </Link>
           </div>
         </div>
       </div>
-  )
+    )
 }
+
+ViewCustomer_V.getLayout = (page: ReactElement) => <CMS_Layout spacious>{page}</CMS_Layout>
+
 export const getServerSideProps: GetServerSideProps<PageProps> = async (context: GetServerSidePropsContext) => {
   const session = await getSession(context) as Session
   if (!session?.user) {
@@ -288,4 +184,5 @@ export const getServerSideProps: GetServerSideProps<PageProps> = async (context:
     props: { session }
   }
 }
-export default Customer_V;
+
+export default ViewCustomer_V
