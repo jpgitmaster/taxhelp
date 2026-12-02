@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { initSupplier } from '../states'
-import { Supplier, SupplierObj } from '../types'
 import api from '@/components/reusables/axios'
+import { Supplier, SupplierObj } from '../types'
 import { Status } from '@/controllers/global/types'
 import { initStatus } from '@/controllers/global/states'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -14,18 +14,27 @@ const useMutationSuppliers = () => {
     const useCreateSupplier = useMutation({
         mutationFn: async (supplier: SupplierObj) => {
             const res = await api.post(`/api/${apiVersion}/suppliers`, {
-                tin: supplier.tin,
-                email: supplier.email,
+                tin: supplier.tin.replace(/-/g, ''),
+                email: supplier.email || null,
                 last_name: supplier.last_name,
                 first_name: supplier.first_name,
                 trade_name: supplier.trade_name,
                 middle_name: supplier.middle_name,
                 postal_code: supplier.postal_code,
-                phone_number: supplier.phone_number,
+                phone_number: supplier.phone_number.replace(/-/g, ''),
                 first_address: supplier.first_address,
                 second_address: supplier.second_address,
                 classification: supplier.classification,
                 registered_name: supplier.registered_name,
+                substreet: supplier.substreet,
+                street: supplier.street,
+                barangay: supplier.barangay,
+                barangay_code: supplier.barangay_code,
+                city_municipality: supplier.city_municipality,
+                city_municipality_code: supplier.city_municipality_code,
+                province: supplier.province,
+                province_code: supplier.province_code,
+                idempotency_key: supplier.idempotency_key,
             })
             return res.data
         },
@@ -39,18 +48,26 @@ const useMutationSuppliers = () => {
     const useUpdateSupplier = useMutation({
         mutationFn: async (supplier: SupplierObj) => {
             const res = await api.put(`/api/${apiVersion}/suppliers/${supplier.id}`, {
-                tin: supplier.tin,
-                email: supplier.email,
+                tin: supplier.tin.replace(/-/g, ''),
+                email: supplier.email || null,
                 last_name: supplier.last_name,
                 first_name: supplier.first_name,
                 trade_name: supplier.trade_name,
                 middle_name: supplier.middle_name,
                 postal_code: supplier.postal_code,
-                phone_number: supplier.phone_number,
+                phone_number: supplier.phone_number.replace(/-/g, ''),
                 first_address: supplier.first_address,
                 second_address: supplier.second_address,
                 classification: supplier.classification,
                 registered_name: supplier.registered_name,
+                substreet: supplier.substreet,
+                street: supplier.street,
+                barangay: supplier.barangay,
+                barangay_code: supplier.barangay_code,
+                city_municipality: supplier.city_municipality,
+                city_municipality_code: supplier.city_municipality_code,
+                province: supplier.province,
+                province_code: supplier.province_code,
             })
             return res.data
         },
