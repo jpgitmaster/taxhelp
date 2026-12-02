@@ -16,6 +16,7 @@ import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { Session, PageProps } from '@/controllers/layouts/types/cms_types'
 import ClientsDropdown from '@/components/pages/bookkeeper/documents/ClientsDropdown'
 import ColumnFilterTable, { ColumnFilterTableColumn } from '@/components/reusables/ColumnFilterTable'
+import PageHeader from '@/components/reusables/PageHeader'
 import type { NextPageWithLayout } from '@/pages/_app'
 
 interface ManualSalesRow {
@@ -101,7 +102,7 @@ const SalesManual_V: NextPageWithLayout = () => {
   })) : []
 
   const columns: ColumnFilterTableColumn<ManualSalesRow>[] = [
-    { key: 'invoice_number', title: 'Invoice No.', dataIndex: 'invoice_number', flexible: true, minWidth: 130, frozen: 'left', sorter: true },
+    { key: 'invoice_number', title: 'Invoice No.', dataIndex: 'invoice_number', width: 170, frozen: 'left', sorter: true },
     { key: 'invoice_date', title: 'Invoice Date', dataIndex: 'invoice_date', flexible: true, minWidth: 150, sorter: true },
     { key: 'tin', title: 'TIN', dataIndex: 'tin', flexible: true, minWidth: 140, sorter: true },
     { key: 'customer_name', title: 'Customer', dataIndex: 'customer_name', flexible: true, minWidth: 260, sorter: true },
@@ -147,8 +148,7 @@ const SalesManual_V: NextPageWithLayout = () => {
     {
       key: 'actions',
       title: 'Actions',
-      flexible: true,
-      minWidth: 80,
+      width: 90,
       align: 'center',
       frozen: 'right',
       render: (_: unknown, record: ManualSalesRow) =>
@@ -181,6 +181,12 @@ const SalesManual_V: NextPageWithLayout = () => {
   return (
     <div>
       {message && <SuccessMessage message={message} />}
+
+      <PageHeader
+        eyebrow={['Books of Accounts', 'Sales']}
+        title='Manual Sales Entries'
+        description='Record, review, and manage your manually entered sales invoices in one place.'
+      />
 
       <ActiveFilterChips
         chips={[
