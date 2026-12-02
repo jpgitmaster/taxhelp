@@ -1,30 +1,73 @@
 import dayjs from 'dayjs'
 import Link from 'next/link'
-import Image from 'next/image'
-import { Table, Pagination } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import scss from './styles/Suppliers.module.scss'
+import { DatePicker, Select } from 'antd'
+import { ReactElement, useState } from 'react'
 import { signOut, getSession } from 'next-auth/react'
-import Loader from '@/components/reusables/RotatingLoader'
-import { SupplierRow } from '@/controllers/suppliers/types'
 import useSuppliers from '@/controllers/suppliers/useSuppliers'
-import SuccessMessage from '@/components/reusables/SuccessMessage'
+import ListToolbar from '@/components/reusables/ListToolbar'
+import CMS_Layout from '@/components/layouts/CMS_Layout'
+import PageHeader from '@/components/reusables/PageHeader'
+import { SupplierRow } from '@/controllers/suppliers/types'
+import Toast from '@/components/reusables/Toast'
+import formatTinDisplay from '@/components/reusables/formatTin'
+import RowActionsMenu from '@/components/reusables/RowActionsMenu'
+import ColumnsDropdownButton from '@/components/reusables/ColumnsDropdownButton'
+import FilterPopoverButton from '@/components/reusables/FilterPopoverButton'
+import filterPopoverScss from '@/components/reusables/styles/FilterPopoverButton.module.scss'
+import ColumnFilterTable, { ColumnFilterTableColumn } from '@/components/reusables/ColumnFilterTable'
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { Session, PageProps } from '@/controllers/layouts/types/cms_types'
+import type { NextPageWithLayout } from '@/pages/_app'
 
-const Suppliers_V = () => {
-  const {
-    loader,
-    filter,
-    status,
-    supplier,
-    tableWidth,
+const formatPhoneDisplay = (phone?: string | null): string => {
+    if (!phone) return ''
+    const digits = phone.replace(/\D/g, '')
+    if (digits.length !== 10) return phone
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6, 10)}`
+}
 
-    handlePageChange
-  } = useSuppliers()
-  const { message } = status
-    const { supplierArr } = supplier
-    const dataSource = supplierArr?.length ? supplierArr.map(supplier => (
+const Suppliers_V: NextPageWithLayout = () => {
+    const [selectedOptionalKeys, setSelectedOptionalKeys] = useState<string[]>([])
+    const toggleOptionalColumn = (key: string) => {
+        setSelectedOptionalKeys(prev =>
+            prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]
+        )
+    }
+
+    const {
+        loader,
+        filter,
+        search,
+        status,
+        supplier,
+        tableWidth,
+        statusFilter,
+        appliedStatusFilter,
+        classificationFilter,
+        appliedClassificationFilter,
+        createdFrom,
+        createdTo,
+        appliedCreatedFrom,
+        appliedCreatedTo,
+        sortBy,
+        sortOrder,
+        successTitle,
+
+        handleBlur,
+        handleSearch,
+        handlePageChange,
+        handleSubmitSearch,
+        handlePageSizeChange,
+        handleApplyFilters,
+        handleClearFilters,
+        handleStatusFilterChange,
+        handleClassificationFilterChange,
+        handleCreatedDateChange,
+        handleSortChange,
+        clearSuccessMessage,
+    } = useSuppliers()
+    const { message } = status
+    const dataSource = supplier.supplierArr?.length ? supplier.supplierArr.map(supplier => (
         {
             id: supplier.id,
             tin: supplier.tin,
@@ -35,135 +78,201 @@ const Suppliers_V = () => {
             second_address: supplier.second_address,
             classification: supplier.classification,
             registered_name: supplier.registered_name,
-            supplier_name: (supplier.first_name || '')+' '+(supplier.last_name || ''),
+            supplier_name: [supplier.first_name, supplier.last_name].filter(Boolean).join(' '),
             created_at: supplier.created_at ? dayjs(supplier.created_at).format('MM/DD/YYYY h:mm A') : '',
+            is_active: supplier.is_active ?? true,
         }
     )) : []
-    const columns: ColumnsType<SupplierRow> = [
+
+    const columns: ColumnFilterTableColumn<SupplierRow>[] = [
+        { key: 'tin', title: 'TIN', dataIndex: 'tin', width: 170, frozen: 'left', sorter: true, render: formatTinDisplay },
+        { key: 'registered_name', title: 'Registered Name', dataIndex: 'registered_name', flexible: true, minWidth: 220, sorter: true },
+        { key: 'trade_name', title: 'Trade Name', dataIndex: 'trade_name', flexible: true, minWidth: 200, sorter: true },
+        { key: 'supplier_name', title: 'Supplier Name', dataIndex: 'supplier_name', flexible: true, minWidth: 200, sorter: true },
+
         {
-            title: 'Taxpayer Classification',
             key: 'classification',
+            title: 'Classification',
             dataIndex: 'classification',
-            render: (text: string) => <span style={{textTransform: 'capitalize'}}>{text?.toLowerCase()}</span>
+            flexible: true,
+            minWidth: 180,
+            optional: true,
+            sorter: true,
+            render: (value: string) => value ? value.charAt(0) + value.slice(1).toLowerCase() : '',
         },
+        { key: 'phone_number', title: 'Phone Number', dataIndex: 'phone_number', flexible: true, minWidth: 160, optional: true, render: formatPhoneDisplay },
+        { key: 'email', title: 'Email', dataIndex: 'email', flexible: true, minWidth: 200, optional: true },
+        { key: 'first_address', title: 'First Address', dataIndex: 'first_address', flexible: true, minWidth: 220, optional: true },
+        { key: 'second_address', title: 'Second Address', dataIndex: 'second_address', flexible: true, minWidth: 220, optional: true },
         {
-            title: 'TIN',
-            key: 'tin',
-            dataIndex: 'tin',
+            key: 'is_active',
+            title: 'Status',
+            dataIndex: 'is_active',
+            flexible: true,
+            minWidth: 120,
+            optional: true,
+            sorter: true,
+            render: (value: boolean) => (
+                <span style={{
+                    display: 'inline-block',
+                    padding: '4px 14px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '.03em',
+                    textTransform: 'uppercase',
+                    color: '#fff',
+                    backgroundColor: value ? '#52c41a' : '#fa8c16',
+                }}>
+                    {value ? 'Active' : 'Inactive'}
+                </span>
+            ),
         },
+        { key: 'created_at', title: 'Date Created', dataIndex: 'created_at', flexible: true, minWidth: 180, optional: true, sorter: true },
+
         {
-            title: 'Registered Name',
-            key: 'registered_name',
-            dataIndex: 'registered_name',
-        },
-        {
-            title: 'Trade Name',
-            key: 'trade_name',
-            dataIndex: 'trade_name',
-        },
-        {
-            title: 'Supplier Name',
-            dataIndex: 'supplier_name',
-            key: 'supplier_name',
-            width: 300
-        },
-        {
-            title: 'First Address',
-            dataIndex: 'first_address',
-            key: 'first_address',
-        },
-        {
-            title: 'Second Address',
-            dataIndex: 'second_address',
-            key: 'second_address',
-        },
-        {
-            title: 'Date & Time Created',
-            key: 'created_at',
-            dataIndex: 'created_at',
-        },
-        {
-            width: 100,
-            fixed: 'right',
+            key: 'actions',
             title: 'Actions',
+            width: 90,
             align: 'center',
-            render: (record: SupplierRow) =>
-                <div className={scss.actions}>
-                    <Link href={'/bookkeeper/users/suppliers/'+record.id} className={scss.action+' '+scss.purchases}>
-                        <Image src='/svgs/eyecon_check.svg' alt='Purchases' priority width={22} height={22} unoptimized={true} />
-                        <span style={{top: '-2px'}}>
-                            View
-                        </span>
-                    </Link>
-                    <Link href={'/bookkeeper/users/suppliers/'+record.id+'/edit'} className={scss.action+' '+scss.edit}>
-                        <Image src='/svgs/edit.svg' alt='Edit' priority width={20} height={20} unoptimized={true} />
-                        <span>
-                            Edit
-                        </span>
-                    </Link>
-                    {/* <Link href={''} className={scss.action+' '+scss.delete}>
-                        <Image src='/svgs/delete.svg' alt='Delete' priority width={18} height={18} unoptimized={true} />
-                        <span>
-                            Delete
-                        </span>
-                    </Link> */}
-                </div>
+            frozen: 'right',
+            render: (_: unknown, record: SupplierRow) =>
+                <RowActionsMenu
+                    actions={[
+                        {
+                            label: 'View',
+                            icon: '/svgs/eyecon.svg',
+                            href: `/bookkeeper/users/suppliers/${record.id}`,
+                        },
+                        {
+                            label: 'Edit',
+                            icon: '/svgs/edit.svg',
+                            href: `/bookkeeper/users/suppliers/${record.id}/edit`,
+                        },
+                    ]}
+                />,
         },
-    ];
-  return (
-      <div>
-        <div className={scss.header}>
-            <Link href='/bookkeeper/users/suppliers/add_supplier' className={scss.button+' '+scss.btnblue}>
-              Add Supplier
-            </Link>
-            {/* <Link href='/bookkeeper/users/suppliers' className={scss.button+' '+scss.btnorange}>
-              Export Suppliers
-            </Link> */}
-            <form className={scss.searchComponent}
-                // onSubmit={handleSubmitSearch}
-            >
-                <input id='search' type='text' name='search' maxLength={50} autoComplete='search' placeholder='Search by Name or TIN...'
-                    // value={filter.search} onKeyUp={handleBlur} onChange={handleSearch}
-                />
-                <button type='submit' className={`${scss.button} ${scss.btnblue}`}
-                    // onKeyDown={handleResubmit}
-                >
-                Search
-                </button>
-            </form>
-        </div>
-        {
-          message &&
-          <SuccessMessage message={message} />
-        }
-        <div className={scss.tableRecords} style={{width:tableWidth+'px', marginTop: '15px'}}>
-            { loader && <Loader scss={scss} position='absolute' />}
-            <Table
+    ]
+
+    return (
+        <div>
+            <Toast
+                show={!!message}
+                type='success'
+                title={successTitle || 'Success'}
+                description={typeof message === 'string' ? message : ''}
+                durationMs={5000}
+                onClose={clearSuccessMessage}
+            />
+
+            <PageHeader
+                eyebrow={['Users', 'Suppliers']}
+                title='Suppliers'
+                description='Manage your purchases suppliers and their taxpayer information.'
+            />
+
+            <ListToolbar
+                action={
+                    <Link href='/bookkeeper/users/suppliers/add_supplier'>
+                        + Create Supplier
+                    </Link>
+                }
+                search={{
+                    value: search,
+                    placeholder: 'Search by Name or TIN...',
+                    onChange: handleSearch,
+                    onKeyUp: handleBlur,
+                    onSubmit: handleSubmitSearch,
+                }}
+                extra={
+                    <>
+                        <FilterPopoverButton
+                            active={!!(appliedStatusFilter || appliedClassificationFilter || appliedCreatedFrom || appliedCreatedTo)}
+                            onSearch={handleApplyFilters}
+                            onClear={handleClearFilters}
+                        >
+                            <div className={filterPopoverScss.fieldRow}>
+                                <span className={filterPopoverScss.fieldLabel}>Status</span>
+                                <div className={filterPopoverScss.fieldValue}>
+                                    <Select
+                                        variant='borderless'
+                                        value={statusFilter}
+                                        onChange={handleStatusFilterChange}
+                                        popupMatchSelectWidth={false}
+                                        options={[
+                                            { value: '', label: 'All' },
+                                            { value: 'active', label: 'Active' },
+                                            { value: 'inactive', label: 'Inactive' },
+                                        ]}
+                                        style={{ width: '100%' }}
+                                    />
+                                </div>
+                            </div>
+                            <div className={filterPopoverScss.fieldRow}>
+                                <span className={filterPopoverScss.fieldLabel}>Classification</span>
+                                <div className={filterPopoverScss.fieldValue}>
+                                    <Select
+                                        variant='borderless'
+                                        value={classificationFilter}
+                                        onChange={handleClassificationFilterChange}
+                                        popupMatchSelectWidth={false}
+                                        options={[
+                                            { value: '', label: 'All' },
+                                            { value: 'INDIVIDUAL', label: 'Individual' },
+                                            { value: 'NON-INDIVIDUAL', label: 'Non-Individual' },
+                                        ]}
+                                        style={{ width: '100%' }}
+                                    />
+                                </div>
+                            </div>
+                            <div className={filterPopoverScss.fieldRow}>
+                                <span className={filterPopoverScss.fieldLabel}>Date Created</span>
+                                <div className={filterPopoverScss.fieldValue}>
+                                    <DatePicker
+                                        placeholder='Date From'
+                                        value={createdFrom}
+                                        onChange={(date) => handleCreatedDateChange(date, 'from')}
+                                    />
+                                    <DatePicker
+                                        placeholder='Date To'
+                                        disabled={!createdFrom}
+                                        value={createdTo}
+                                        onChange={(date) => handleCreatedDateChange(date, 'to')}
+                                    />
+                                </div>
+                            </div>
+                        </FilterPopoverButton>
+                        <ColumnsDropdownButton
+                            options={columns.filter(c => c.optional).map(c => ({ key: c.key, title: c.title }))}
+                            selectedKeys={selectedOptionalKeys}
+                            onToggle={toggleOptionalColumn}
+                        />
+                    </>
+                }
+            />
+
+            <ColumnFilterTable
                 rowKey='id'
                 columns={columns}
-                pagination={false}
                 dataSource={dataSource}
-                scroll={{ x: 'max-content' }}
+                loading={loader}
+                width={tableWidth || undefined}
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSortChange={handleSortChange}
+                selectedOptionalKeys={selectedOptionalKeys}
+                pagination={{
+                    current: filter.currentPage,
+                    pageSize: filter.recordsLimit,
+                    total: supplier.totalSuppliers,
+                    onChange: handlePageChange,
+                    onPageSizeChange: handlePageSizeChange,
+                }}
             />
         </div>
-        <div className={scss.pagination}>
-            {
-                supplier.totalSuppliers != 0 &&
-                <div className={scss.total_records}>
-                {'Total Document'+ (supplier.totalSuppliers > 1 ? 's' : '')}: <strong>{supplier.totalSuppliers}</strong>
-                </div>
-            }
-            <div className={scss.paginationComponent}>
-                {
-                supplier.totalSuppliers ? <Pagination defaultPageSize={filter.recordsLimit} total={supplier.totalSuppliers} onChange={handlePageChange} />
-                : ''
-                }
-            </div>
-        </div>
-        <br />
-      </div>
-  )
+    )
 }
+
 export const getServerSideProps: GetServerSideProps<PageProps> = async (context: GetServerSidePropsContext) => {
   const session = await getSession(context) as Session
   if (!session?.user) {
@@ -180,4 +289,7 @@ export const getServerSideProps: GetServerSideProps<PageProps> = async (context:
     props: { session }
   }
 }
+
+Suppliers_V.getLayout = (page: ReactElement) => <CMS_Layout spacious>{page}</CMS_Layout>
+
 export default Suppliers_V;
